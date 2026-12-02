@@ -35,9 +35,9 @@ const files = walk();
 const forbiddenExt = /\.(mpq|pud|smk|wav|mp3|m4a|ogg|flac|mp4|webm|avi|bik|grp|pcx)$/i;
 
 test('index.html has an explicit favicon (W2-001 regression)', () => {
-  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-v2\.svg" type="image\/svg\+xml">/);
-  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-192-v2\.png" sizes="192x192"/);
-  assert.match(html, /<link rel="apple-touch-icon" href="\.\/assets\/icon-192-v2\.png">/);
+  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-v3\.svg" type="image\/svg\+xml">/);
+  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-192-v3\.png" sizes="192x192"/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\.\/assets\/icon-192-v3\.png">/);
   assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
 });
 
@@ -149,7 +149,7 @@ test('service worker precaches only existing shell files', () => {
     assert.ok(has(path), 'cached file is missing: ' + entry);
     assert.doesNotMatch(path, forbiddenExt, 'game data must not be cached: ' + entry);
   }
-  assert.match(sw, /wc2web-shell-0\.2\.2-r2/);
+  assert.match(sw, /wc2web-shell-0\.2\.3-r2/);
   assert.ok(entries.includes('./js/intake.js'));
 });
 
@@ -219,7 +219,7 @@ test('the static data guard passes on git history', () => {
 test('package.json exposes the static gate and has no dependencies', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.license, 'MIT');
-  assert.equal(pkg.version, '0.2.2-r2');
+  assert.equal(pkg.version, '0.2.3-r2');
   assert.ok(pkg.scripts['accept:static']);
   assert.match(pkg.scripts.test, /tests\/\*\.test\.mjs/);
   assert.ok(!pkg.dependencies);
@@ -227,8 +227,8 @@ test('package.json exposes the static gate and has no dependencies', () => {
 });
 
 test('shell version matches between HTML, script and package', () => {
-  assert.match(shell, /const VERSION = '0\.2\.2-r2'/);
-  assert.ok(html.includes('0.2.2'));
+  assert.match(shell, /const VERSION = '0\.2\.3-r2'/);
+  assert.ok(html.includes('0.2.3'));
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '0.2.2-r2');
+  assert.equal(pkg.version, '0.2.3-r2');
 });

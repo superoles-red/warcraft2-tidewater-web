@@ -16,7 +16,7 @@ import {
   KIND,
 } from './intake.js';
 
-const VERSION = '0.2.2-r2';
+const VERSION = '0.2.3-r2';
 const LANG_KEY = 'wc2web.lang';
 const LOCALES = ['en', 'ru'];
 const PUBLIC_ROUTES = new Set(['install', 'about']);
