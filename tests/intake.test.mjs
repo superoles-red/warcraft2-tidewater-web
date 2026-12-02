@@ -186,6 +186,72 @@ test('analyzeSelection finds MPQ in a renamed file, ZIP and ISO', async () => {
   assert.equal(fromIso.containers.iso, 1);
 });
 
+
+test('detectKind recognizes FreeArc installer data', () => {
+  assert.equal(detectKind(bytes(0x41, 0x72, 0x43, 0x01, 0, 0, 0, 0)), KIND.FREARC);
+});
+
+test('classifyName recognizes installers and unsupported images', () => {
+  assert.equal(classifyName('[dixen18] WarCraft II/Setup.exe'), KIND.PE);
+  assert.equal(classifyName('[dixen18] WarCraft II/Data01.dxn'), KIND.FREARC);
+  assert.equal(classifyName('game.mdf'), KIND.DISC);
+  assert.equal(classifyName('game.mds'), KIND.DISC);
+  assert.equal(classifyName('game.bin'), KIND.DISC);
+});
+
+test('summarize reports installer/repack selections, not a generic miss', () => {
+  const repack = summarize([], {
+    files: 3,
+    bytes: 100,
+    containers: { exe: 1 },
+    signals: { exe: 1, freearc: 2, names: ['Setup.exe', 'Data01.dxn'] },
+  });
+  assert.equal(repack.status, 'installer');
+  assert.equal(repack.found.war2dat, null);
+
+  const imageInZip = summarize([], {
+    files: 1,
+    bytes: 100,
+    containers: { zip: 1 },
+    signals: { nestedImage: 1, names: ['game.iso'] },
+  });
+  assert.equal(imageInZip.status, 'archiveImage');
+
+  const disc = summarize([], { files: 1, bytes: 100, signals: { disc: 1 } });
+  assert.equal(disc.status, 'discImage');
+});
+
+test('War2Dat.mpq alone is enough for a successful check', () => {
+  const result = summarize([
+    { path: 'War2Dat.mpq', size: 26 * 1024 * 1024, kind: KIND.MPQ },
+  ], { files: 1, bytes: 26 * 1024 * 1024 });
+  assert.equal(result.status, 'ok');
+  assert.ok(result.found.war2dat);
+  assert.equal(result.found.war2patch, null);
+});
+
+test('analyzeSelection explains a repack ZIP and a direct MDF image', async () => {
+  const repackZip = zip([
+    { name: 'Setup.exe', data: bytes(0x4d, 0x5a, 0x90, 0x00) },
+    { name: 'Data01.dxn', data: bytes(0x41, 0x72, 0x43, 0x01) },
+  ]);
+  const repack = await analyzeSelection([{ file: new File([repackZip], 'WarCraft II.zip'), path: 'WarCraft II.zip' }]);
+  assert.equal(repack.status, 'installer');
+  assert.equal(repack.signals.exe, 1);
+  assert.equal(repack.signals.freearc, 1);
+
+  const mdf = new File([bytes(1, 2, 3, 4)], 'game.mdf');
+  const disc = await analyzeSelection([{ file: mdf, path: 'game.mdf' }]);
+  assert.equal(disc.status, 'discImage');
+
+  const exe = await analyzeSelection([{ file: new File([bytes(0x4d, 0x5a)], 'Setup.exe'), path: 'Setup.exe' }]);
+  assert.equal(exe.status, 'installer');
+
+  const imageZip = zip([{ name: 'game.iso', data: bytes(1, 2, 3) }]);
+  const image = await analyzeSelection([{ file: new File([imageZip], 'game.zip'), path: 'game.zip' }]);
+  assert.equal(image.status, 'archiveImage');
+});
+
 test('formatBytes keeps sizes readable', () => {
   assert.equal(formatBytes(0), '0 B');
   assert.equal(formatBytes(1024), '1.0 KB');

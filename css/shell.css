@@ -249,6 +249,49 @@ h2 { font-size: 17px; line-height: 1.25; }
 .status-line.warn { color: var(--warn); }
 .status-line.bad { color: var(--bad); }
 
+/* ---------- install steps ---------- */
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 2px 0 0;
+  list-style: none;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-deep);
+}
+.step-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #0c1621;
+}
+.step-icon svg { width: 30px; height: 30px; }
+.step-text { font-size: 15px; line-height: 1.35; }
+.platform .button { margin-top: 10px; }
+
+.home-hint {
+  max-width: 32ch;
+  color: var(--faint);
+  font-size: 13px;
+  text-align: center;
+}
+
+.screen h1:focus,
+.screen h1:focus-visible { outline: none; }
+
 /* ---------- install ---------- */
 
 .steps {

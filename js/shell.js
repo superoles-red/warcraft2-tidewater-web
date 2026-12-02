@@ -1,8 +1,8 @@
 // Warcraft II Web — R2 onboarding shell.
 //
 // Two jobs:
-//  1. Explain how to install the PWA and wait until the player is inside it
-//     (or explicitly continues in the browser).
+//  1. Explain how to install the PWA. The app is usable only when installed:
+//     there is no "continue in the browser" path.
 //  2. Let the player pick any game files, inspect them locally and tell them
 //     what was found or what is missing. Nothing is uploaded or stored yet;
 //     packing/storage are the next steps (W2-012/W2-013).
@@ -16,10 +16,10 @@ import {
   KIND,
 } from './intake.js';
 
-const VERSION = '0.2.0-r2';
+const VERSION = '0.2.1-r2';
 const LANG_KEY = 'wc2web.lang';
-const SKIP_INSTALL_KEY = 'wc2web.installSkipped';
 const LOCALES = ['en', 'ru'];
+const PUBLIC_ROUTES = new Set(['install', 'about']);
 const ROUTES = {
   install: 'screen-install',
   home: 'screen-home',
@@ -79,18 +79,21 @@ function isStandalone() {
   return state.standalone;
 }
 
-function skippedInstall() {
-  return safeGet(SKIP_INSTALL_KEY) === '1';
-}
-
 function currentHashRoute() {
   const raw = String(location.hash || '').replace(/^#/, '');
   return Object.prototype.hasOwnProperty.call(ROUTES, raw) ? raw : null;
 }
 
+function routeAllowed(route) {
+  return isStandalone() || PUBLIC_ROUTES.has(route);
+}
+
+function guardedRoute(route) {
+  return routeAllowed(route) ? route : 'install';
+}
+
 function defaultRoute() {
-  if (isStandalone() || skippedInstall()) return 'home';
-  return 'install';
+  return isStandalone() ? 'home' : 'install';
 }
 
 // ---------- language ----------
@@ -158,7 +161,11 @@ function updateTitle() {
 }
 
 function renderRoute(route, options) {
-  const next = ROUTES[route] ? route : defaultRoute();
+  const requested = ROUTES[route] ? route : defaultRoute();
+  const next = guardedRoute(requested);
+  if (requested !== next && location.hash) {
+    try { history.replaceState(null, '', '#' + next); } catch (error) { /* ignore */ }
+  }
   state.route = next;
   Object.keys(ROUTES).forEach(name => {
     const screen = byId(ROUTES[name]);
@@ -178,11 +185,12 @@ function renderRoute(route, options) {
 
 function navigate(route) {
   if (!ROUTES[route]) return;
-  const target = '#' + route;
+  const safe = guardedRoute(route);
+  const target = '#' + safe;
   if (location.hash !== target) {
     location.hash = target;
   } else {
-    renderRoute(route);
+    renderRoute(safe);
   }
 }
 
@@ -207,28 +215,20 @@ function renderPlatform() {
   if (!screen) return;
   const groups = ['platform-ios', 'platform-android', 'platform-desktop', 'platform-installed'];
   groups.forEach(id => { const node = byId(id); if (node) node.hidden = true; });
-  const continueButton = byId('install-continue');
-  const note = screen.querySelector('.fineprint');
   if (isStandalone()) {
     const installed = byId('platform-installed');
     if (installed) installed.hidden = false;
-    if (continueButton) continueButton.hidden = true;
-    if (note) note.hidden = true;
   } else {
     const platform = detectPlatform();
     const block = byId('platform-' + platform);
     if (block) block.hidden = false;
-    if (continueButton) continueButton.hidden = false;
-    if (note) note.hidden = false;
   }
   const iosButton = byId('install-button');
   const desktopButton = byId('install-button-desktop');
   if (iosButton) iosButton.hidden = !state.prompt;
   if (desktopButton) desktopButton.hidden = !state.prompt;
-  const androidManual = byId('android-manual');
-  if (androidManual) androidManual.hidden = Boolean(state.prompt);
-  const desktopManual = byId('desktop-manual');
-  if (desktopManual) desktopManual.hidden = Boolean(state.prompt);
+  const settingsInstall = byId('settings-install');
+  if (settingsInstall) settingsInstall.hidden = isStandalone();
 }
 
 async function promptInstall() {
@@ -240,7 +240,6 @@ async function promptInstall() {
     await prompt.prompt();
     const choice = await prompt.userChoice;
     if (choice && choice.outcome === 'accepted') {
-      safeSet(SKIP_INSTALL_KEY, '1');
       setStandalone(true);
       navigate('home');
     }
@@ -260,7 +259,6 @@ function wireInstall() {
   });
   window.addEventListener('appinstalled', () => {
     state.prompt = null;
-    safeSet(SKIP_INSTALL_KEY, '1');
     setStandalone(true);
     renderPlatform();
     navigate('home');
@@ -271,18 +269,12 @@ function wireInstall() {
   if (desktopButton) desktopButton.addEventListener('click', promptInstall);
   const settingsInstall = byId('settings-install');
   if (settingsInstall) settingsInstall.addEventListener('click', () => navigate('install'));
-  const continueButton = byId('install-continue');
-  if (continueButton) {
-    continueButton.addEventListener('click', () => {
-      safeSet(SKIP_INSTALL_KEY, '1');
-      navigate('home');
-    });
-  }
   const query = window.matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)');
   const sync = () => {
     setStandalone(query.matches || navigator.standalone === true);
     renderPlatform();
     if (isStandalone() && state.route === 'install') navigate('home');
+    if (!isStandalone() && !PUBLIC_ROUTES.has(state.route)) navigate('install');
   };
   if (typeof query.addEventListener === 'function') query.addEventListener('change', sync);
   sync();
@@ -348,7 +340,11 @@ function renderResult(summary) {
   let statusKey = 'resultUnknown';
   if (summary.status === 'ok') statusKey = 'resultOk';
   else if (summary.status === 'dos') statusKey = 'resultDos';
+  else if (summary.status === 'installer') statusKey = 'resultInstaller';
   else if (summary.status === 'unsupportedArchive') statusKey = summary.containers.rar ? 'resultRar' : 'result7z';
+  else if (summary.status === 'archiveImage') statusKey = 'resultArchiveImage';
+  else if (summary.status === 'archiveNested') statusKey = 'resultArchiveNested';
+  else if (summary.status === 'discImage') statusKey = 'resultDiscImage';
   else if (summary.status === 'archiveNoFiles') statusKey = summary.containers.iso ? 'resultIsoEmpty' : 'resultArchiveNoFiles';
   const line = byId('result-line');
   if (line) {
@@ -380,6 +376,8 @@ function renderResult(summary) {
       .map(entry => entry.path);
     if (unrecognised.length) lines.push(dict('files.detailsUnrecognised', 'Other MPQ files') + ': ' + unrecognised.slice(0, 10).join(', '));
     if (summary.dos) lines.push(dict('files.detailsDos', 'DOS data found'));
+    const signalNames = summary.signals && summary.signals.names ? summary.signals.names : [];
+    if (signalNames.length) lines.push(dict('files.detailsSignals', 'Installers / other archives') + ': ' + signalNames.join(', '));
     details.textContent = lines.join('\n');
   }
   result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
