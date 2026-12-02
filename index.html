@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#12100d">
+  <meta name="description" content="A clean-room browser shell for Warcraft II. Bring your own game files; no game data is included.">
+  <title>Warcraft II Web</title>
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="./assets/icon-192.png" sizes="192x192" type="image/png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./css/shell.css">
+  <script type="module" src="./js/shell.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
+
+  <header class="topbar">
+    <a class="brand" href="#home" data-nav="home" aria-label="Warcraft II Web home">
+      <img class="brand-mark" src="./assets/icon.svg" alt="" width="34" height="34">
+      <span class="brand-name">Warcraft II Web</span>
+      <span class="brand-badge" data-i18n="app.badge">R1 shell</span>
+    </a>
+    <nav class="topnav" aria-label="Primary" data-i18n-aria-label="a11y.primaryNav">
+      <a href="#home" data-nav="home" data-i18n="nav.home">Home</a>
+      <a href="#add-files" data-nav="add-files" data-i18n="nav.addFiles">Add game files</a>
+      <a href="#install" data-nav="install" data-i18n="nav.install">Install</a>
+      <a href="#about" data-nav="about" data-i18n="nav.about">About</a>
+      <a href="#settings" data-nav="settings" data-i18n="nav.settings">Settings</a>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="screen" id="screen-home" data-screen="home" aria-labelledby="home-title">
+      <div class="hero">
+        <p class="eyebrow" data-i18n="home.eyebrow">Clean-room browser port</p>
+        <h1 id="home-title" data-i18n="home.title">Warcraft II Web</h1>
+        <p class="lead" data-i18n="home.lead">A clean-room browser shell for Warcraft II. You bring your own game files; this project ships none.</p>
+        <div class="actions">
+          <a class="button primary" href="#add-files" data-nav="add-files" data-i18n="home.addFiles">Add game files</a>
+          <button class="button" type="button" id="install-button" data-i18n="home.install" hidden>Install as an app</button>
+          <a class="button ghost" href="#about" data-nav="about" data-i18n="home.about">About the project</a>
+        </div>
+        <p class="install-hint" id="install-hint" data-i18n="home.installHint" hidden>Your browser can install this page as an app.</p>
+      </div>
+
+      <div class="status-card">
+        <div class="status-head">
+          <span class="status-dot" aria-hidden="true"></span>
+          <strong data-i18n="home.statusTitle">R1 — shell preview</strong>
+          <span class="tag" data-i18n="home.statusBadge">Not playable yet</span>
+        </div>
+        <p data-i18n="home.statusText">This release is the shell only: onboarding, install guide and legal pages. Importing game files and battles arrive in R2.</p>
+      </div>
+
+      <div class="cards">
+        <article class="card">
+          <h2 data-i18n="home.card1Title">No game data</h2>
+          <p data-i18n="home.card1Text">The repository contains no MPQ, maps, art, music or video from Warcraft II.</p>
+        </article>
+        <article class="card">
+          <h2 data-i18n="home.card2Title">Clean-room engine</h2>
+          <p data-i18n="home.card2Text">Built on the open-source Tidewater engine, licensed under MPL-2.0.</p>
+        </article>
+        <article class="card">
+          <h2 data-i18n="home.card3Title">Stays on your device</h2>
+          <p data-i18n="home.card3Text">In R2, your files will be processed locally in the browser. Nothing will be uploaded.</p>
+        </article>
+      </div>
+
+      <p class="fineprint" data-i18n="home.note">Earlier preview builds are not part of this repository. This project starts from a clean history.</p>
+    </section>
+
+    <section class="screen" id="screen-add-files" data-screen="add-files" aria-labelledby="add-files-title" hidden>
+      <h1 id="add-files-title" data-i18n="addFiles.title">Add game files</h1>
+      <div class="notice">
+        <strong data-i18n="addFiles.warningTitle">R1 shell — import is not implemented yet</strong>
+        <p data-i18n="addFiles.warningText">This screen describes what R2 will need. No file picker or storage exists in this release.</p>
+      </div>
+
+      <h2 data-i18n="addFiles.requirementsTitle">What you will need</h2>
+      <div class="table-wrap">
+        <table class="requirements">
+          <thead>
+            <tr>
+              <th scope="col" data-i18n="addFiles.tableFile">File</th>
+              <th scope="col" data-i18n="addFiles.tableSize">Size</th>
+              <th scope="col" data-i18n="addFiles.tableStatus">Status</th>
+              <th scope="col" data-i18n="addFiles.tableNotes">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><code>War2Dat.mpq</code></th>
+              <td data-i18n="addFiles.war2datSize">about 26 MB</td>
+              <td><span class="tag" data-i18n="addFiles.required">Required</span></td>
+              <td data-i18n="addFiles.war2datText">Core game archives. Without this file Warcraft II cannot start.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>War2Patch.mpq</code></th>
+              <td data-i18n="addFiles.war2patchSize">about 270 KB</td>
+              <td><span class="tag" data-i18n="addFiles.recommended">Recommended</span></td>
+              <td data-i18n="addFiles.war2patchText">Patch data; improves compatibility with patched editions.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>Install.mpq</code></th>
+              <td data-i18n="addFiles.installSize">about 470 MB</td>
+              <td><span class="tag" data-i18n="addFiles.optional">Optional</span></td>
+              <td data-i18n="addFiles.installText">Music, voice and videos. Not needed to start a battle.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>Maps/</code></th>
+              <td data-i18n="addFiles.mapsSize">about 13 MB</td>
+              <td><span class="tag" data-i18n="addFiles.optional">Optional</span></td>
+              <td data-i18n="addFiles.mapsText">Extra scenario maps for Quick Battle.</td>
+            </tr>
+            <tr>
+              <th scope="row"><code>GameSFX/</code></th>
+              <td data-i18n="addFiles.sfxSize">about 22 MB</td>
+              <td><span class="tag" data-i18n="addFiles.optional">Optional</span></td>
+              <td data-i18n="addFiles.sfxText">Extracted sound effects, if your copy has them.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 data-i18n="addFiles.whereTitle">Where to get the files</h2>
+      <p data-i18n="addFiles.whereText">Use a legally acquired Warcraft II Battle.net Edition (GOG or CD). This project does not provide game files, downloads, keys or links to them.</p>
+
+      <h2 data-i18n="addFiles.privacyTitle">Privacy</h2>
+      <p data-i18n="addFiles.privacyText">Game files never leave your device. In R2 they will be read and processed in your browser and stored in local browser storage.</p>
+
+      <div class="actions">
+        <button class="button primary" type="button" id="choose-files" aria-disabled="true" data-i18n="addFiles.choose">Choose files…</button>
+        <a class="button ghost" href="#home" data-nav="home" data-i18n="common.back">Back</a>
+      </div>
+      <p class="fineprint" data-i18n="addFiles.chooseDisabled">File import arrives in R2. This button does nothing yet.</p>
+    </section>
+
+    <section class="screen" id="screen-install" data-screen="install" aria-labelledby="install-title" hidden>
+      <h1 id="install-title" data-i18n="install.title">Install as an app</h1>
+      <p class="lead" data-i18n="install.lead">The shell can be installed now. The game itself starts working after R2.</p>
+
+      <div class="steps">
+        <section>
+          <h2 data-i18n="install.iosTitle">iPhone and iPad (Safari)</h2>
+          <ol>
+            <li data-i18n="install.ios1">Open this page in Safari.</li>
+            <li data-i18n="install.ios2">Tap the Share button.</li>
+            <li data-i18n="install.ios3">Choose “Add to Home Screen”.</li>
+            <li data-i18n="install.ios4">Tap “Add”.</li>
+          </ol>
+        </section>
+        <section>
+          <h2 data-i18n="install.androidTitle">Android (Chrome)</h2>
+          <ol>
+            <li data-i18n="install.android1">Open this page in Chrome.</li>
+            <li data-i18n="install.android2">Open the browser menu.</li>
+            <li data-i18n="install.android3">Tap “Install app” or “Add to Home screen”.</li>
+          </ol>
+        </section>
+        <section>
+          <h2 data-i18n="install.desktopTitle">Desktop (Chrome, Edge)</h2>
+          <ol>
+            <li data-i18n="install.desktop1">Open this page in your browser.</li>
+            <li data-i18n="install.desktop2">Click the install icon in the address bar.</li>
+          </ol>
+        </section>
+      </div>
+
+      <p class="fineprint" data-i18n="install.note">Installation is offered by your browser when available. If the button is missing, use the steps above.</p>
+      <div class="actions">
+        <a class="button ghost" href="#home" data-nav="home" data-i18n="common.back">Back</a>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-about" data-screen="about" aria-labelledby="about-title" hidden>
+      <h1 id="about-title" data-i18n="about.title">About the project</h1>
+      <p class="lead" data-i18n="about.lead">Warcraft II Web is a clean-room browser shell built on the Tidewater engine.</p>
+
+      <h2 data-i18n="about.engineTitle">Engine</h2>
+      <p data-i18n="about.engineText">Tidewater is an open-source reimplementation of the Warcraft II engine. Our copy is pinned to a specific upstream revision and builds to WebAssembly. The shell in this repository is our own code.</p>
+
+      <h2 data-i18n="about.legalTitle">Legal notice</h2>
+      <p data-i18n="about.legalText">Warcraft II is a trademark of Blizzard Entertainment. This project is not affiliated with, endorsed by or sponsored by Blizzard Entertainment.</p>
+      <p data-i18n="about.legalCopy">You need your own legally acquired copy of Warcraft II Battle.net Edition. This repository and its deployed shell contain no game data: no MPQ archives, maps, art, music, voice or videos.</p>
+
+      <h2 data-i18n="about.licensesTitle">Licenses</h2>
+      <ul class="licenses">
+        <li data-i18n="about.licenseShell">Shell code in this repository: MIT License.</li>
+        <li data-i18n="about.licenseTidewater">Tidewater engine and modified crates in source/: Mozilla Public License 2.0, full text in LICENSE-TIDEWATER.txt.</li>
+        <li data-i18n="about.licenseNotices">Full attribution: THIRD_PARTY_NOTICES.md.</li>
+      </ul>
+
+      <h2 data-i18n="about.sourceTitle">Source code</h2>
+      <p>
+        <a class="text-link" href="https://github.com/superoles-red/warcraft2-tidewater-web" target="_blank" rel="noopener">github.com/superoles-red/warcraft2-tidewater-web</a>
+      </p>
+      <p class="fineprint"><span data-i18n="about.version">Shell version</span>: <span data-version>0.1.0-r1</span></p>
+
+      <div class="actions">
+        <a class="button ghost" href="#home" data-nav="home" data-i18n="common.back">Back</a>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-settings" data-screen="settings" aria-labelledby="settings-title" hidden>
+      <h1 id="settings-title" data-i18n="settings.title">Settings</h1>
+
+      <section class="setting">
+        <h2 data-i18n="settings.languageTitle">Language</h2>
+        <p data-i18n="settings.languageText">The interface language. The language of the game content will come from your copy of the game.</p>
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" class="segment" data-lang="en">English</button>
+          <button type="button" class="segment" data-lang="ru">Русский</button>
+        </div>
+      </section>
+
+      <section class="setting">
+        <h2 data-i18n="settings.storageTitle">Storage</h2>
+        <p data-i18n="settings.storageText">No game data is stored yet. In R2, imported files will be kept in local browser storage on this device.</p>
+      </section>
+
+      <section class="setting">
+        <h2 data-i18n="settings.offlineTitle">Offline shell</h2>
+        <p data-i18n="settings.offlineText">The shell is cached for offline use. Game data is never stored in the shell cache.</p>
+        <p class="fineprint" id="offline-state" data-i18n="settings.offlineChecking">Checking service worker…</p>
+      </section>
+
+      <div class="actions">
+        <button class="button ghost" type="button" id="reset-settings" data-i18n="settings.reset">Reset settings</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p data-i18n="footer.noData">No game data is included. You need your own copy of Warcraft II.</p>
+    <p class="fineprint">Warcraft II Web · <span data-i18n="footer.shell">shell</span> <span data-version>0.1.0-r1</span></p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="notice">This shell uses JavaScript for navigation. English content is readable without it.</p></noscript>
+</body>
+</html>

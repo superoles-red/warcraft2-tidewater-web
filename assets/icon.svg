@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Warcraft II Web">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#241c13"/>
+      <stop offset="1" stop-color="#0c0a08"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f0cd7d"/>
+      <stop offset="1" stop-color="#b8863a"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fc4b9"/>
+      <stop offset="1" stop-color="#2d5c5b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="20" y="20" width="472" height="472" rx="96" fill="none" stroke="#4a3d2c" stroke-width="8"/>
+  <path d="M256 78 L382 124 V236 C382 322 330 382 256 408 C182 382 130 322 130 236 V124 Z"
+        fill="none" stroke="url(#gold)" stroke-width="18" stroke-linejoin="round"/>
+  <path d="M168 288 C196 262 222 262 250 288 C278 314 304 314 332 288"
+        fill="none" stroke="url(#sea)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M168 336 C196 310 222 310 250 336 C278 362 304 362 332 336"
+        fill="none" stroke="url(#sea)" stroke-width="20" stroke-linecap="round" opacity="0.6"/>
+  <circle cx="256" cy="182" r="32" fill="url(#gold)"/>
+  <path d="M240 182 L252 194 L274 170" fill="none" stroke="#1b1408" stroke-width="10"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
