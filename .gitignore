@@ -1,0 +1,33 @@
+# Local and generated files
+local/
+.local/
+test-results/
+node_modules/
+*.log
+.DS_Store
+
+# Game data (must never be committed)
+*.mpq
+*.pud
+*.smk
+*.wav
+*.mp3
+*.m4a
+*.ogg
+*.flac
+*.mp4
+*.webm
+*.avi
+*.bik
+*.grp
+*.pcx
+
+# Game asset folders from the retail game
+art/
+game/
+scenarios/
+GameSFX/
+Maps/
+Install.mpq
+War2Dat.mpq
+War2Patch.mpq
