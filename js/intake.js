@@ -29,6 +29,8 @@ export const KIND = Object.freeze({
   SEVENZ: '7z',
   PE: 'pe',
   DOS: 'dos',
+  FREARC: 'freearc',
+  DISC: 'disc',
   UNKNOWN: 'unknown',
 });
 
@@ -56,6 +58,7 @@ export function detectKind(head) {
   if (startsWith(head, RAR4_MAGIC) || startsWith(head, RAR5_MAGIC)) return KIND.RAR;
   if (startsWith(head, SEVENZ_MAGIC)) return KIND.SEVENZ;
   if (startsWith(head, [0x4d, 0x5a])) return KIND.PE;
+  if (startsWith(head, [0x41, 0x72, 0x43, 0x01])) return KIND.FREARC;
   return KIND.UNKNOWN;
 }
 
@@ -75,6 +78,8 @@ export function classifyName(path) {
   if (value.endsWith('.rar')) return KIND.RAR;
   if (value.endsWith('.7z')) return KIND.SEVENZ;
   if (value.endsWith('.iso') || value.endsWith('.img')) return 'iso';
+  if (value.endsWith('.dxn') || value.endsWith('.arc')) return KIND.FREARC;
+  if (value.endsWith('.mdf') || value.endsWith('.mds') || value.endsWith('.bin') || value.endsWith('.cue')) return KIND.DISC;
   if (value.endsWith('.exe')) return KIND.PE;
   return KIND.UNKNOWN;
 }
@@ -290,6 +295,7 @@ function mpqRole(path, size) {
 
 export function summarize(entries, meta) {
   const containers = Object.assign({ zip: 0, iso: 0, rar: 0, '7z': 0, exe: 0 }, meta && meta.containers);
+  const signals = Object.assign({ exe: 0, freearc: 0, disc: 0, nestedImage: 0, nestedArchive: 0, entries: 0, names: [] }, meta && meta.signals);
   const found = { war2dat: null, war2patch: null, install: null };
   const mpqs = (entries || []).filter(entry => entry.kind === KIND.MPQ);
   for (const entry of mpqs) {
@@ -314,9 +320,14 @@ export function summarize(entries, meta) {
     archives,
     unsupported,
     missingRequired,
+    signals,
     status: dos ? 'dos'
       : found.war2dat ? 'ok'
+      : signals.exe || signals.freearc ? 'installer'
       : unsupported && !archives ? 'unsupportedArchive'
+      : signals.nestedImage ? 'archiveImage'
+      : signals.nestedArchive ? 'archiveNested'
+      : signals.disc ? 'discImage'
       : archives ? 'archiveNoFiles'
       : 'notFound',
     entries,
@@ -326,8 +337,32 @@ export function summarize(entries, meta) {
 export async function analyzeSelection(items) {
   const entries = [];
   const containers = { zip: 0, iso: 0, rar: 0, '7z': 0, exe: 0 };
+  const signals = { exe: 0, freearc: 0, disc: 0, nestedImage: 0, nestedArchive: 0, entries: 0, names: [] };
   let bytes = 0;
   const list = (items || []).slice(0, MAX_FILES);
+  const noteSignal = name => {
+    if (signals.names.length < 12 && !String(name).includes('__MACOSX/')) signals.names.push(name);
+  };
+  const collectGameEntries = (listing, prefix, inside) => {
+    for (const entry of listing) {
+      const entryKind = classifyName(entry.name);
+      if (entryKind === KIND.MPQ || entryKind === KIND.PUD || entryKind === KIND.DOS) {
+        inside.push({ path: prefix + '!' + entry.name, size: entry.size, kind: entryKind, inside: true });
+      } else if (entryKind === KIND.PE) {
+        signals.exe += 1;
+        noteSignal(entry.name);
+      } else if (entryKind === KIND.FREARC) {
+        signals.freearc += 1;
+        noteSignal(entry.name);
+      } else if (entryKind === KIND.RAR || entryKind === KIND.SEVENZ || entryKind === KIND.ZIP) {
+        signals.nestedArchive += 1;
+        noteSignal(entry.name);
+      } else if (entryKind === 'iso' || entryKind === KIND.DISC) {
+        signals.nestedImage += 1;
+        noteSignal(entry.name);
+      }
+    }
+  };
 
   for (let start = 0; start < list.length; start += BATCH) {
     const batch = list.slice(start, start + BATCH);
@@ -336,55 +371,74 @@ export async function analyzeSelection(items) {
       const path = item.path || file.name;
       bytes += file.size;
       const head = await readHead(file);
-      let kind = detectKind(head);
+      const kind = detectKind(head);
       const nameKind = classifyName(path);
       const inside = [];
-      if (kind === KIND.UNKNOWN && nameKind !== KIND.UNKNOWN) kind = nameKind;
       const record = { path, size: file.size, kind: KIND.UNKNOWN, inside: false };
-      if (kind === KIND.ZIP || nameKind === KIND.ZIP) {
+      const unknown = kind === KIND.UNKNOWN;
+
+      if (kind === KIND.MPQ || (unknown && nameKind === KIND.MPQ)) {
+        record.kind = KIND.MPQ;
+      } else if (kind === KIND.PUD || (unknown && nameKind === KIND.PUD)) {
+        record.kind = KIND.PUD;
+      } else if (kind === KIND.DOS || (unknown && nameKind === KIND.DOS)) {
+        record.kind = KIND.DOS;
+      } else if (kind === KIND.ZIP || (unknown && nameKind === KIND.ZIP)) {
         containers.zip += 1;
         try {
           const listing = await readZipListing(file);
-          for (const entry of listing.entries) {
-            const entryKind = classifyName(entry.name);
-            if (entryKind === KIND.MPQ || entryKind === KIND.PUD || entryKind === KIND.DOS) {
-              inside.push({ path: path + '!' + entry.name, size: entry.size, kind: entryKind, inside: true });
-            }
-          }
+          signals.entries += listing.entries.length;
+          collectGameEntries(listing.entries, path, inside);
           if (listing.truncated) inside.push({ path: path + '!<truncated>', size: 0, kind: KIND.UNKNOWN, inside: true });
-        } catch (error) { /* unreadable ZIP: only the container is reported */ }
+        } catch (error) { /* unreadable ZIP: report the container only */ }
         record.kind = KIND.ZIP;
-      } else if (kind === KIND.RAR || nameKind === KIND.RAR) {
+      } else if (kind === KIND.RAR || (unknown && nameKind === KIND.RAR)) {
         containers.rar += 1;
         record.kind = KIND.RAR;
-      } else if (kind === KIND.SEVENZ || nameKind === KIND.SEVENZ) {
+      } else if (kind === KIND.SEVENZ || (unknown && nameKind === KIND.SEVENZ)) {
         containers['7z'] += 1;
         record.kind = KIND.SEVENZ;
+      } else if (kind === KIND.FREARC || (unknown && nameKind === KIND.FREARC)) {
+        signals.freearc += 1;
+        record.kind = KIND.FREARC;
+        noteSignal(path);
+      } else if (kind === KIND.PE || (unknown && nameKind === KIND.PE)) {
+        containers.exe += 1;
+        signals.exe += 1;
+        record.kind = KIND.PE;
+        noteSignal(path);
       } else if (nameKind === 'iso' || (file.size >= 17 * ISO_SECTOR && lower(file.name).endsWith('.iso'))) {
         containers.iso += 1;
         try {
           const listing = await readIsoListing(file);
           if (listing) {
-            for (const entry of listing) {
-              const entryKind = classifyName(entry.name);
-              if (entryKind === KIND.MPQ || entryKind === KIND.PUD || entryKind === KIND.DOS) {
-                inside.push({ path: path + '!' + entry.name, size: entry.size, kind: entryKind, inside: true });
-              }
-            }
+            signals.entries += listing.length;
+            collectGameEntries(listing, path, inside);
           } else {
+            signals.disc += 1;
             inside.push({ path: path + '!<unreadable>', size: 0, kind: KIND.UNKNOWN, inside: true });
           }
         } catch (error) { /* unreadable image */ }
         record.kind = 'iso';
-      } else if (kind === KIND.PE || nameKind === KIND.PE) {
-        containers.exe += 1;
-        record.kind = KIND.PE;
-      } else if (kind === KIND.MPQ || nameKind === KIND.MPQ) {
-        record.kind = KIND.MPQ;
-      } else if (kind === KIND.PUD || nameKind === KIND.PUD) {
-        record.kind = KIND.PUD;
-      } else if (kind === KIND.DOS || nameKind === KIND.DOS) {
-        record.kind = KIND.DOS;
+      } else if (nameKind === KIND.DISC || kind === KIND.DISC) {
+        let parsed = false;
+        if ((lower(file.name).endsWith('.bin') || lower(file.name).endsWith('.img')) && file.size >= 17 * ISO_SECTOR) {
+          try {
+            const listing = await readIsoListing(file);
+            if (listing) {
+              parsed = true;
+              containers.iso += 1;
+              signals.entries += listing.length;
+              collectGameEntries(listing, path, inside);
+              record.kind = 'iso';
+            }
+          } catch (error) { /* not a plain ISO9660 binary image */ }
+        }
+        if (!parsed) {
+          signals.disc += 1;
+          record.kind = KIND.DISC;
+          noteSignal(path);
+        }
       }
       return { record, inside };
     }));
@@ -393,7 +447,7 @@ export async function analyzeSelection(items) {
     }
   }
 
-  return summarize(entries, { files: list.length, bytes, containers });
+  return summarize(entries, { files: list.length, bytes, containers, signals });
 }
 
 export function formatBytes(value) {

@@ -31,29 +31,70 @@
         <p class="muted" data-i18n="install.lead">It opens from the Home Screen and keeps the browser bar out of the way.</p>
 
         <div class="platform" id="platform-ios" hidden>
-          <ol class="steps">
-            <li data-i18n="install.ios1">Open this page in Safari.</li>
-            <li data-i18n="install.ios2">Tap Share.</li>
-            <li data-i18n="install.ios3">Choose “Add to Home Screen”, then tap “Add”.</li>
+          <ol class="install-steps">
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#1f8ff0"/><circle cx="20" cy="20" r="14" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".7"/><path d="M20 7 L25 20 L20 33 L15 20 Z" fill="#f4f8ff"/><path d="M20 7 L25 20 L20 20 Z" fill="#e8534f"/><circle cx="20" cy="20" r="1.8" fill="#1f8ff0"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.ios1">Open this page in Safari.</span>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><rect x="8" y="14" width="24" height="20" rx="4" fill="#1d2a3a" stroke="#e0b968" stroke-width="2"/><path d="M20 27 V8 M14 14 L20 8 L26 14" fill="none" stroke="#e0b968" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.ios2">Tap Share.</span>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><path d="M6 19 L20 7 L34 19" fill="none" stroke="#e0b968" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 18 V33 H30 V18" fill="none" stroke="#e0b968" stroke-width="2.6" stroke-linejoin="round"/><path d="M20 23 V30 M16.5 26.5 H23.5" stroke="#e0b968" stroke-width="2.4" stroke-linecap="round"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.ios3">Choose “Add to Home Screen”, then tap “Add”.</span>
+            </li>
           </ol>
         </div>
 
         <div class="platform" id="platform-android" hidden>
+          <ol class="install-steps">
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#4285f4"/><path d="M20 2 A18 18 0 0 1 35.6 11 L20 20 Z" fill="#ea4335"/><path d="M35.6 11 A18 18 0 0 1 20 38 L20 20 Z" fill="#fbbc05"/><path d="M20 38 A18 18 0 0 1 4.4 11 L20 20 Z" fill="#34a853"/><circle cx="20" cy="20" r="7" fill="#ffffff"/><circle cx="20" cy="20" r="5" fill="#4285f4"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.android1">Open this page in Chrome.</span>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><path d="M20 6 V24 M12 16 L20 24 L28 16" fill="none" stroke="#e0b968" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 31 H33" stroke="#e0b968" stroke-width="2.6" stroke-linecap="round"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.android2">Open the browser menu and choose “Install app” or “Add to Home screen”.</span>
+            </li>
+          </ol>
           <button class="button primary wide" type="button" id="install-button" hidden data-i18n="install.installBtn">Install app</button>
-          <p class="muted small" id="android-manual" data-i18n="install.androidManual">If the button is missing: browser menu → “Install app” or “Add to Home screen”.</p>
         </div>
 
         <div class="platform" id="platform-desktop" hidden>
+          <ol class="install-steps">
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#4285f4"/><path d="M20 2 A18 18 0 0 1 35.6 11 L20 20 Z" fill="#ea4335"/><path d="M35.6 11 A18 18 0 0 1 20 38 L20 20 Z" fill="#fbbc05"/><path d="M20 38 A18 18 0 0 1 4.4 11 L20 20 Z" fill="#34a853"/><circle cx="20" cy="20" r="7" fill="#ffffff"/><circle cx="20" cy="20" r="5" fill="#4285f4"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.desktop1">Open this page in Chrome or Edge.</span>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">
+                <svg viewBox="0 0 40 40"><path d="M20 6 V24 M12 16 L20 24 L28 16" fill="none" stroke="#e0b968" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 31 H33" stroke="#e0b968" stroke-width="2.6" stroke-linecap="round"/></svg>
+              </span>
+              <span class="step-text" data-i18n="install.desktop2">Click the install icon in the address bar.</span>
+            </li>
+          </ol>
           <button class="button primary wide" type="button" id="install-button-desktop" hidden data-i18n="install.installBtn">Install app</button>
-          <p class="muted small" id="desktop-manual" data-i18n="install.desktopManual">If the button is missing: click the install icon in the address bar.</p>
         </div>
 
         <div class="platform" id="platform-installed" hidden>
           <p class="notice" data-i18n="install.installed">The app is already installed.</p>
         </div>
 
-        <button class="link-button" type="button" id="install-continue" data-i18n="install.continue">Continue in the browser</button>
-        <p class="fineprint" data-i18n="install.note">The app contains no game data. You will add your own files inside.</p>
+        <p class="fineprint" data-i18n="install.onlyApp">The game opens only from the installed app.</p>
+        <button class="link-button" type="button" data-nav="about" data-i18n="install.about">About</button>
       </div>
     </section>
 
@@ -71,13 +112,14 @@
         <h1 id="home-title">Warcraft II Web</h1>
         <p class="lead" data-i18n="home.lead">Add your game files. They stay on this device.</p>
         <button class="button primary huge wide" type="button" data-nav="add-files" data-i18n="home.add">Add game files</button>
+        <p class="fineprint home-hint" data-i18n="home.addHint">ZIP, ISO or a folder with War2Dat.mpq. One file is enough.</p>
         <button class="link-button" type="button" data-open-help data-i18n="home.help">Where to find the files?</button>
         <p class="fineprint" data-i18n="home.note">You need your own Warcraft II Battle.net Edition.</p>
       </div>
 
       <footer class="footer">
         <button class="link-button" type="button" data-nav="about" data-i18n="home.about">About</button>
-        <span class="version" data-version>0.2.0</span>
+        <span class="version" data-version>0.2.1</span>
       </footer>
     </section>
 
@@ -90,6 +132,7 @@
       </header>
 
       <div class="panel">
+        <p class="muted small" data-i18n="files.needed">War2Dat.mpq is the main file (~26 MB). War2Patch.mpq is nice to have; Install.mpq adds music and videos.</p>
         <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-describedby="files-supported">
           <span class="drop-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z"/></svg>
@@ -111,7 +154,7 @@
         <ul class="rows">
           <li data-row="war2dat"><span class="row-name">War2Dat.mpq</span><span class="row-tag" data-i18n="files.required">Required</span><span class="row-state" data-state>—</span></li>
           <li data-row="war2patch"><span class="row-name">War2Patch.mpq</span><span class="row-tag" data-i18n="files.recommended">Recommended</span><span class="row-state" data-state>—</span></li>
-          <li data-row="install"><span class="row-name">Install.mpq</span><span class="row-tag optional" data-i18n="files.optional">Optional</span><span class="row-state" data-state>—</span></li>
+          <li data-row="install"><span class="row-name">Install.mpq</span><span class="row-tag optional" data-i18n="files.media">Media</span><span class="row-state" data-state>—</span></li>
         </ul>
         <p class="status-line" id="result-line" role="status"></p>
         <p class="fineprint" id="result-note" data-i18n="files.resultNote" hidden>Files checked. Packing is the next step and arrives in the next update.</p>
@@ -147,7 +190,7 @@
         <button class="button ghost wide" type="button" id="settings-install" data-i18n="settings.installBtn">Install app</button>
         <button class="button ghost wide" type="button" data-nav="about" data-i18n="settings.about">About</button>
         <p class="fineprint" id="offline-state" data-i18n="settings.offlineChecking">Checking offline shell…</p>
-        <p class="fineprint"><span data-i18n="settings.version">Version</span> <span data-version>0.2.0</span></p>
+        <p class="fineprint"><span data-i18n="settings.version">Version</span> <span data-version>0.2.1</span></p>
       </div>
     </section>
 
@@ -175,15 +218,18 @@
         <h2 id="help-title" data-i18n="help.title">Where to find the files</h2>
         <button class="icon-button" type="button" id="help-close" aria-label="Close" data-i18n-aria-label="a11y.close">✕</button>
       </header>
-      <p data-i18n="help.need">You need your own Warcraft II Battle.net Edition — the installed game folder, an archive or a disc image.</p>
-      <p data-i18n="help.file">The main file is War2Dat.mpq. It sits in the game folder, next to War2Patch.mpq and usually Install.mpq.</p>
-      <p data-i18n="help.noDos">The 1995 DOS version will not work: it has no MPQ files.</p>
-      <p data-i18n="help.installer">If you have the GOG installer (.exe), run it on a computer and choose the install folder.</p>
+      <p data-i18n="help.need">You need your own Warcraft II Battle.net Edition (Windows, 1999) — an installed game folder, a ZIP of it, or an ISO image.</p>
+      <p data-i18n="help.file">The main file is War2Dat.mpq (~26 MB). One War2Dat.mpq is enough; War2Patch.mpq (~270 KB) is optional, and Install.mpq holds music and videos.</p>
+      <p data-i18n="help.noDos">The 1995 DOS version and Warcraft II Remastered will not work. You need the Battle.net Edition with MPQ files.</p>
+      <p data-i18n="help.installer">Installers and repacks (Setup.exe, Data*.dxn) do not run in the browser. Install the game on a computer, then transfer the game folder or a ZIP with War2Dat.mpq.</p>
+      <p data-i18n="help.where">Buy it on GOG, use your old CD, or look for a Battle.net Edition ISO / folder. Old Windows editions also work if they have War2Dat.mpq.</p>
       <p class="help-label" data-i18n="help.searchLabel">Search the web for:</p>
       <div class="queries">
         <button class="query" type="button" data-copy="Warcraft II Battle.net Edition GOG"><span>Warcraft II Battle.net Edition GOG</span><small data-i18n="help.copied">Copied</small></button>
+        <button class="query" type="button" data-copy="Warcraft II Battle.net Edition ISO"><span>Warcraft II Battle.net Edition ISO</span><small data-i18n="help.copied">Copied</small></button>
         <button class="query" type="button" data-copy="War2Dat.mpq"><span>War2Dat.mpq</span><small data-i18n="help.copied">Copied</small></button>
       </div>
+      <p class="fineprint" data-i18n="help.safety">We do not provide links and do not check third-party sites. Avoid sites that ask for a card or SMS; GOG is the safe legal option.</p>
       <p class="fineprint" data-i18n="help.privacy">Your files are never uploaded.</p>
       <button class="button primary wide" type="button" id="help-ok" data-i18n="help.ok">Got it</button>
     </div>

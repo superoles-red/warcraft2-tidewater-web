@@ -51,7 +51,10 @@ test('all shell screens exist and are wired', () => {
   assert.match(html, /id="platform-android"/);
   assert.match(html, /id="platform-desktop"/);
   assert.match(html, /id="platform-installed"/);
-  assert.match(html, /id="install-continue"/);
+  assert.doesNotMatch(html, /install-continue/);
+  assert.doesNotMatch(shell, /installSkipped/);
+  assert.match(shell, /routeAllowed/);
+  assert.match(html, /data-nav="about"/);
   assert.match(html, /id="file-input"/);
   assert.match(html, /id="folder-input"/);
   assert.match(html, /id="dropzone"/);
@@ -113,7 +116,6 @@ test('every translated key used in HTML and JS exists in both locales', () => {
 test('install and file-check screens keep the intended controls', () => {
   assert.match(shell, /beforeinstallprompt/);
   assert.match(html, /data-i18n="install\.ios3"/);
-  assert.match(shell, /installSkipped/);
   assert.match(shell, /analyzeSelection/);
   assert.match(shell, /collectDroppedItems/);
   assert.match(shell, /resultOk/);
@@ -147,7 +149,7 @@ test('service worker precaches only existing shell files', () => {
     assert.ok(has(path), 'cached file is missing: ' + entry);
     assert.doesNotMatch(path, forbiddenExt, 'game data must not be cached: ' + entry);
   }
-  assert.match(sw, /wc2web-shell-0\.2\.0-r2/);
+  assert.match(sw, /wc2web-shell-0\.2\.1-r2/);
   assert.ok(entries.includes('./js/intake.js'));
 });
 
@@ -217,7 +219,7 @@ test('the static data guard passes on git history', () => {
 test('package.json exposes the static gate and has no dependencies', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.license, 'MIT');
-  assert.equal(pkg.version, '0.2.0-r2');
+  assert.equal(pkg.version, '0.2.1-r2');
   assert.ok(pkg.scripts['accept:static']);
   assert.match(pkg.scripts.test, /tests\/\*\.test\.mjs/);
   assert.ok(!pkg.dependencies);
@@ -225,8 +227,8 @@ test('package.json exposes the static gate and has no dependencies', () => {
 });
 
 test('shell version matches between HTML, script and package', () => {
-  assert.match(shell, /const VERSION = '0\.2\.0-r2'/);
-  assert.ok(html.includes('0.2.0'));
+  assert.match(shell, /const VERSION = '0\.2\.1-r2'/);
+  assert.ok(html.includes('0.2.1'));
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '0.2.0-r2');
+  assert.equal(pkg.version, '0.2.1-r2');
 });

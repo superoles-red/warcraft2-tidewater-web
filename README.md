@@ -4,10 +4,10 @@ A clean-room browser shell for **Warcraft II**, built on the open-source
 [Tidewater](https://github.com/nlwstein/tidewater) engine. You bring your own
 game files; this repository ships none.
 
-**Project status: R2 — onboarding preview.** The app can be installed, explains
-how to install it, and checks the game files you bring: a folder, ZIP, ISO or
-separate files (renamed files are detected by content). File packing and actual
-battles are the next steps. The game is not playable yet.
+**Project status: R2 — onboarding preview.** The app can be installed and checks
+the game files you bring: a folder, ZIP, ISO or separate files (renamed files are
+detected by content). **It is install-only:** the game does not run in a browser
+tab. File packing and actual battles are the next steps.
 
 Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 
@@ -16,12 +16,13 @@ Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 - A static web app (no server, no build step) that can be installed as a PWA.
 - A clean repository: no MPQ archives, maps, art, music, voice or video from the
   retail game, and no such files in the git history.
-- A BYOP (bring your own package) flow: you pick your own `War2Dat.mpq` /
-  `War2Patch.mpq` (or a folder / ZIP / ISO image containing them). Inspection
-  happens locally in the browser; nothing is uploaded.
-- The current preview checks the selection and reports found/missing files,
-  DOS editions and unsupported containers. Packing and storage come next;
-  RAR/7z are detected but not unpacked yet.
+- A BYOP (bring your own package) flow: pick your own `War2Dat.mpq` (one file
+  is enough), or `War2Patch.mpq` / `Install.mpq` for extras. A folder, ZIP or
+  ISO image containing them also works. Inspection happens locally; nothing is
+  uploaded.
+- The current preview reports found/missing files, DOS editions, installers and
+  repacks, and unsupported images. Packing and storage come next; RAR/7z and
+  installers are detected but not unpacked.
 
 ## What this is not
 
@@ -35,14 +36,19 @@ Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 | File | Size | Status | Notes |
 |---|---:|---|---|
 | `War2Dat.mpq` | ~26 MB | required | Core game archives |
-| `War2Patch.mpq` | ~270 KB | recommended | Patch data |
+| `War2Patch.mpq` | ~270 KB | optional | Patch data; the game runs without it |
 | `Install.mpq` | ~470 MB | optional | Music, voice, videos |
 | `Maps/` | ~13 MB | optional | Extra Quick Battle maps |
 | `GameSFX/` | ~22 MB | optional | Extracted sound effects |
 
 Use a legally acquired **Warcraft II Battle.net Edition** (GOG or CD). This
-project does not provide the game files. DOS and incomplete copies are reported
-with a short explanation instead of a generic error.
+project does not provide the game files. DOS, Remastered, incomplete copies and
+installers/repacks are reported with a short explanation instead of a generic
+error.
+
+The install screen is the only way in: browser tabs redirect to it, and the
+welcome/game screens are available only in the installed app. This is deliberate
+so the experience matches a home-screen app.
 
 ## Run locally
 
