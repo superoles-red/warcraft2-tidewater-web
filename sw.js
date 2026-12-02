@@ -2,12 +2,13 @@
 // Only the shell is precached. The repository contains no game data, and the
 // shell cache must never hold MPQ archives, maps, art, audio or video.
 
-const VERSION = 'wc2web-shell-0.1.0-r1-1';
+const VERSION = 'wc2web-shell-0.2.0-r2-1';
 const SHELL = [
   './',
   './index.html',
   './css/shell.css',
   './js/shell.js',
+  './js/intake.js',
   './locales/en.json',
   './locales/ru.json',
   './manifest.webmanifest',
