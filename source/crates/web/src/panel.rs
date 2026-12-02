@@ -165,11 +165,19 @@ impl<'a> Commands<'a> {
                 JobKind::Train(kind) => Some(unit_subject("train", kind)),
                 JobKind::Upgrade(kind) => Some(unit_subject("upgrade", kind)),
                 JobKind::Research(kind) | JobKind::Spell(kind) => {
-                    let entries = panel::kind_set(unit.kind).unwrap_or_default().iter().flat_map(|group| group.iter());
+                    let entries = panel::kind_set(unit.kind)
+                        .unwrap_or_default()
+                        .iter()
+                        .flat_map(|group| group.iter());
                     let entry = entries.clone().find(|entry| entry.act == Act::Research(kind));
-                    let label = entry.map(|entry| panel::tooltip(entry, &text.label(entry.string)))
+                    let label = entry
+                        .map(|entry| panel::tooltip(entry, &text.label(entry.string)))
                         .filter(|label| !label.is_empty())
-                        .or_else(|| tidewater_formats::ugrd::NAMES.get(usize::from(kind)).map(|name| (*name).to_owned()))
+                        .or_else(|| {
+                            tidewater_formats::ugrd::NAMES
+                                .get(usize::from(kind))
+                                .map(|name| (*name).to_owned())
+                        })
                         .unwrap_or_default();
                     // Some successive research levels share the original tooltip text.
                     let level = entry.and_then(|entry| {
@@ -184,7 +192,10 @@ impl<'a> Commands<'a> {
                         (count > 1).then_some(level)
                     });
                     // The original production panel takes research art from live upgrade data.
-                    let icon = world.upgrade_data.0.get(usize::from(kind))
+                    let icon = world
+                        .upgrade_data
+                        .0
+                        .get(usize::from(kind))
                         .map(|upgrade| if upgrade.icon == 108 { 103 } else { upgrade.icon });
                     Some(WorkSubject {
                         unit: unit.id.0,
@@ -270,7 +281,11 @@ impl<'a> Commands<'a> {
             reason_entry,
             advanced: button.advanced,
             string: entry.string,
-            subject: if op == "cancel" { self.work_subject(act, text) } else { None },
+            subject: if op == "cancel" {
+                self.work_subject(act, text)
+            } else {
+                None
+            },
         })
     }
 
