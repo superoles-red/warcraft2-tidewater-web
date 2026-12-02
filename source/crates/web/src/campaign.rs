@@ -162,7 +162,7 @@ fn read_table(install: &mut Install, path: &str) -> Result<StringTable> {
 
 /// Original English tables are ASCII. Localized Russian table overlays use Windows-1251.
 pub fn decode(bytes: &[u8]) -> String {
-    const HIGH: &str = "ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—�™љ›њќћџ ЎўЈ¤Ґ¦§Ё©Є«¬­®Ї°±Ііґµ¶·ё№є»јЅѕї";
+    const HIGH: &str = "ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—�™љ›њќћџ ЎўЈ¤Ґ¦§Ё©Є«¬\u{00AD}®Ї°±Ііґµ¶·ё№є»јЅѕї";
     bytes
         .iter()
         .map(|&byte| match byte {

@@ -751,7 +751,7 @@ impl Engine {
         self.clock = None;
         self.reset_sound(seed);
         self.ground_order = None;
-        Ok(self.snapshot(true, false, None, None)?)
+        self.snapshot(true, false, None, None)
     }
 
     fn pacing(&self) -> Pacing {
