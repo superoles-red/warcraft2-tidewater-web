@@ -1,6 +1,6 @@
 {
   "name": "warcraft2-tidewater-web",
-  "version": "0.1.0-r1",
+  "version": "0.2.0-r2",
   "private": true,
   "type": "module",
   "description": "Clean-room Warcraft II web shell on the Tidewater engine. Bring your own game files; no game data is included.",
@@ -10,7 +10,7 @@
     "url": "git+https://github.com/superoles-red/warcraft2-tidewater-web.git"
   },
   "scripts": {
-    "test": "node --test tests/shell.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "check:data": "python3 tools/check_no_game_data.py",
     "check:history": "python3 tools/check_no_game_data.py --history",
     "accept:static": "npm run check:data && npm test && npm run check:history",

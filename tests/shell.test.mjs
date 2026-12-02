@@ -1,14 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
-import { join, extname } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = name => readFileSync(join(root, name), 'utf8');
 const has = name => existsSync(join(root, name));
-const rows = name => readdirSync(join(root, name), { withFileTypes: true });
 
 const html = read('index.html');
 const en = JSON.parse(read('locales/en.json'));
@@ -16,8 +15,9 @@ const ru = JSON.parse(read('locales/ru.json'));
 const manifest = JSON.parse(read('manifest.webmanifest'));
 const sw = read('sw.js');
 const shell = read('js/shell.js');
+const intake = read('js/intake.js');
 const css = read('css/shell.css');
-const routes = ['home', 'add-files', 'install', 'about', 'settings'];
+const routes = ['install', 'home', 'add-files', 'settings', 'about'];
 
 const SKIP = new Set(['.git', 'node_modules', 'local', '.local', 'test-results']);
 
@@ -41,24 +41,31 @@ test('index.html has an explicit favicon (W2-001 regression)', () => {
   assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
 });
 
-test('every screen and navigation route exists', () => {
+test('all shell screens exist and are wired', () => {
   for (const route of routes) {
-    assert.match(html, new RegExp('<section class="screen" id="screen-' + route + '" data-screen="' + route + '"'));
-    assert.match(html, new RegExp('href="#' + route + '" data-nav="' + route + '"'));
+    assert.match(html, new RegExp('data-screen="' + route + '"'));
+    assert.match(html, new RegExp('id="screen-' + route + '"'));
+    assert.ok(shell.includes("'screen-" + route + "'"), 'route is not wired: ' + route);
   }
-  for (const route of routes) {
-    const id = 'screen-' + route;
-    const start = html.indexOf('id="' + id + '"');
-    assert.ok(start > 0, 'missing screen ' + id);
-  }
+  assert.match(html, /id="platform-ios"/);
+  assert.match(html, /id="platform-android"/);
+  assert.match(html, /id="platform-desktop"/);
+  assert.match(html, /id="platform-installed"/);
+  assert.match(html, /id="install-continue"/);
+  assert.match(html, /id="file-input"/);
+  assert.match(html, /id="folder-input"/);
+  assert.match(html, /id="dropzone"/);
+  assert.match(html, /id="help-dialog"/);
+  assert.match(html, /data-row="war2dat"/);
+  assert.match(html, /data-row="war2patch"/);
+  assert.match(html, /data-row="install"/);
 });
 
 test('all local asset references in index.html exist', () => {
   const references = [...html.matchAll(/(?:href|src)="(\.\/[^"#]+)"/g)].map(match => match[1]);
-  assert.ok(references.length >= 7, 'only ' + references.length + ' local references found');
+  assert.ok(references.length >= 6, 'only ' + references.length + ' local references');
   for (const reference of references) {
     const path = reference.replace(/^\.\//, '');
-    if (path.endsWith('/')) continue;
     assert.ok(has(path), 'missing local asset: ' + reference);
   }
 });
@@ -75,13 +82,10 @@ test('the shell loads no third-party resources', () => {
   assert.doesNotMatch(shell, /http:\/\//);
   const shellRemote = shell.replace(/https:\/\/github\.com\/superoles-red\/warcraft2-tidewater-web/g, '');
   assert.doesNotMatch(shellRemote, /https?:\/\//);
+  assert.doesNotMatch(intake, /https?:\/\//);
   assert.doesNotMatch(css, /@import/);
   assert.doesNotMatch(css, /url\(\s*['"]?https?:/);
   assert.doesNotMatch(sw, /https?:\/\//);
-});
-
-test('locales are resolved relative to js/shell.js correctly', () => {
-  assert.match(shell, /new URL\('\.\.\/locales\/' \+ lang \+ '\.json', import\.meta\.url\)/);
 });
 
 test('locales have identical keys and no empty strings', () => {
@@ -96,13 +100,25 @@ test('locales have identical keys and no empty strings', () => {
 
 test('every translated key used in HTML and JS exists in both locales', () => {
   const htmlKeys = [...html.matchAll(/data-i18n(?:-aria-label)?="([^"]+)"/g)].map(match => match[1]);
-  assert.ok(htmlKeys.length > 60);
-  const jsKeys = [...shell.matchAll(/(?:state\.dict|dict)\['([^']+)'\]/g)].map(match => match[1]);
+  assert.ok(htmlKeys.length > 40);
+  const jsKeys = [...shell.matchAll(/(?:state\.dict|dict)\('([^']+)'/g)].map(match => match[1]);
   assert.ok(jsKeys.length > 0);
   for (const key of new Set([...htmlKeys, ...jsKeys])) {
+    if (key.endsWith('.')) continue;
     assert.ok(Object.prototype.hasOwnProperty.call(en, key), 'missing en key: ' + key);
     assert.ok(Object.prototype.hasOwnProperty.call(ru, key), 'missing ru key: ' + key);
   }
+});
+
+test('install and file-check screens keep the intended controls', () => {
+  assert.match(shell, /beforeinstallprompt/);
+  assert.match(html, /data-i18n="install\.ios3"/);
+  assert.match(shell, /installSkipped/);
+  assert.match(shell, /analyzeSelection/);
+  assert.match(shell, /collectDroppedItems/);
+  assert.match(shell, /resultOk/);
+  assert.match(shell, /resultDos/);
+  assert.match(shell, /resultRar/);
 });
 
 test('web app manifest is installable and its icons exist', () => {
@@ -124,14 +140,15 @@ test('service worker precaches only existing shell files', () => {
   const match = sw.match(/const SHELL = \[([\s\S]*?)\];/);
   assert.ok(match, 'SHELL list is missing');
   const entries = [...match[1].matchAll(/'(\.\/[^']*)'/g)].map(item => item[1]);
-  assert.ok(entries.length >= 10);
+  assert.ok(entries.length >= 11);
   for (const entry of entries) {
     if (entry === './') continue;
     const path = entry.replace(/^\.\//, '');
     assert.ok(has(path), 'cached file is missing: ' + entry);
     assert.doesNotMatch(path, forbiddenExt, 'game data must not be cached: ' + entry);
   }
-  assert.match(sw, /wc2web-shell-/);
+  assert.match(sw, /wc2web-shell-0\.2\.0-r2/);
+  assert.ok(entries.includes('./js/intake.js'));
 });
 
 test('source overlay is present, small and code-only', () => {
@@ -200,13 +217,16 @@ test('the static data guard passes on git history', () => {
 test('package.json exposes the static gate and has no dependencies', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.license, 'MIT');
+  assert.equal(pkg.version, '0.2.0-r2');
   assert.ok(pkg.scripts['accept:static']);
-  assert.ok(pkg.scripts.test);
+  assert.match(pkg.scripts.test, /tests\/\*\.test\.mjs/);
   assert.ok(!pkg.dependencies);
   assert.ok(!pkg.devDependencies);
 });
 
-test('shell version in HTML matches the script', () => {
-  assert.match(shell, /const VERSION = '0\.1\.0-r1'/);
-  assert.ok(html.includes('0.1.0-r1'));
+test('shell version matches between HTML, script and package', () => {
+  assert.match(shell, /const VERSION = '0\.2\.0-r2'/);
+  assert.ok(html.includes('0.2.0'));
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.version, '0.2.0-r2');
 });

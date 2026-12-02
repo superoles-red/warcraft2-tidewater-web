@@ -4,9 +4,10 @@ A clean-room browser shell for **Warcraft II**, built on the open-source
 [Tidewater](https://github.com/nlwstein/tidewater) engine. You bring your own
 game files; this repository ships none.
 
-**Project status: R1 — shell preview.** The app installs, explains what game
-files are needed and shows the legal pages. Game file import and actual battles
-arrive in R2. The shell is not playable yet.
+**Project status: R2 — onboarding preview.** The app can be installed, explains
+how to install it, and checks the game files you bring: a folder, ZIP, ISO or
+separate files (renamed files are detected by content). File packing and actual
+battles are the next steps. The game is not playable yet.
 
 Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 
@@ -15,9 +16,12 @@ Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 - A static web app (no server, no build step) that can be installed as a PWA.
 - A clean repository: no MPQ archives, maps, art, music, voice or video from the
   retail game, and no such files in the git history.
-- A shell for a later BYOP (bring your own package) flow: in R2 the player will
-  pick their own `War2Dat.mpq` / `War2Patch.mpq`, and the files will be
-  processed locally in the browser.
+- A BYOP (bring your own package) flow: you pick your own `War2Dat.mpq` /
+  `War2Patch.mpq` (or a folder / ZIP / ISO image containing them). Inspection
+  happens locally in the browser; nothing is uploaded.
+- The current preview checks the selection and reports found/missing files,
+  DOS editions and unsupported containers. Packing and storage come next;
+  RAR/7z are detected but not unpacked yet.
 
 ## What this is not
 
@@ -26,7 +30,7 @@ Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 - It is not affiliated with Blizzard Entertainment. Warcraft II is a trademark
   of Blizzard Entertainment, Inc.
 
-## Game files you will need (R2)
+## Game files you will need
 
 | File | Size | Status | Notes |
 |---|---:|---|---|
@@ -37,7 +41,8 @@ Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
 | `GameSFX/` | ~22 MB | optional | Extracted sound effects |
 
 Use a legally acquired **Warcraft II Battle.net Edition** (GOG or CD). This
-project does not provide the game files.
+project does not provide the game files. DOS and incomplete copies are reported
+with a short explanation instead of a generic error.
 
 ## Run locally
 
@@ -67,14 +72,16 @@ gate arrives with the engine in later releases. CI runs the same command.
 ```
 index.html              shell UI (screens: home, add files, install, about, settings)
 css/shell.css           our styles
-js/shell.js             routing, RU/EN switching, PWA install prompt
+js/shell.js             screens, install gate, RU/EN switching, file results
+js/intake.js            local file inspection (MPQ magic, ZIP/ISO listing)
 locales/                interface texts (our own strings)
 assets/                 neutral app icons (our own artwork)
 sw.js                   service worker: caches the shell only
 manifest.webmanifest    PWA manifest
 source/                 Tidewater source overlay (MPL-2.0), no game data
 tools/check_no_game_data.py
-tests/shell.test.mjs
+tests/shell.test.mjs    shell contract and data policy
+tests/intake.test.mjs   MPQ/ZIP/ISO detection and summary logic
 ```
 
 ## Engine source
@@ -87,8 +94,8 @@ copy the contents of `source/` over that Tidewater checkout and run:
 cargo build --locked --release -p tidewater-web --target wasm32-unknown-unknown
 ```
 
-The compiled `tidewater_web.wasm` is not committed in R1. The reproducible
-build belongs to W2-020.
+The compiled `tidewater_web.wasm` is not committed yet. The build was
+reproduced locally in W2-020; committing the artifact is decided in W2-026.
 
 ## Data policy
 
@@ -111,8 +118,8 @@ build belongs to W2-020.
 
 | Version | Contents |
 |---|---|
-| R1 (current) | installable shell, add-files guidance, RU/EN interface, legal pages |
-| R2 | minimum import, content passport, battle atlases, battles, saves |
+| R1 (done) | installable shell, add-files guidance, RU/EN interface, legal pages |
+| R2 (in progress) | install gate, welcome, all-eating file check, RU/EN; next: unpack/store, content passport, battle atlases, battles, saves |
 | R3 | compact media (music, voice, videos), original menu look |
 | R4 | edition matrix, resilience, devices |
 | R5 | release and old-preview cleanup |
