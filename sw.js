@@ -2,7 +2,7 @@
 // Only the shell is precached. The repository contains no game data, and the
 // shell cache must never hold MPQ archives, maps, art, audio or video.
 
-const VERSION = 'wc2web-shell-0.2.1-r2-1';
+const VERSION = 'wc2web-shell-0.2.2-r2-1';
 const SHELL = [
   './',
   './index.html',
@@ -12,10 +12,10 @@ const SHELL = [
   './locales/en.json',
   './locales/ru.json',
   './manifest.webmanifest',
-  './assets/icon.svg',
-  './assets/icon-192.png',
-  './assets/icon-512.png',
-  './assets/icon-maskable-512.png',
+  './assets/icon-v2.svg',
+  './assets/icon-192-v2.png',
+  './assets/icon-512-v2.png',
+  './assets/icon-maskable-512-v2.png',
 ];
 
 self.addEventListener('install', event => {
