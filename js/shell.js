@@ -394,8 +394,15 @@ function waitForGameWorker() {
 }
 
 function registerServiceWorker() {
-  if (!navigator.serviceWorker) { setOffline('unavailable'); return; }
-  navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
+  const service = navigator.serviceWorker;
+  if (!service) { setOffline('unavailable'); return; }
+  const startingController = service.controller;
+  if (startingController && !isStandalone()) {
+    service.addEventListener('controllerchange', () => {
+      if (service.controller && service.controller !== startingController) location.reload();
+    });
+  }
+  service.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
   waitForGameWorker().then(ready => setOffline(ready ? 'ready' : 'unavailable'));
 }
 

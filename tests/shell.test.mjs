@@ -36,9 +36,8 @@ const files = walk();
 const forbiddenExt = /\.(mpq|pud|smk|wav|mp3|m4a|ogg|flac|mp4|webm|avi|bik|grp|pcx|zip)$/i;
 
 test('index.html has an explicit favicon (W2-001 regression)', () => {
-  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-v3\.svg" type="image\/svg\+xml">/);
-  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-192-v3\.png" sizes="192x192"/);
-  assert.match(html, /<link rel="apple-touch-icon" href="\.\/assets\/icon-192-v3\.png">/);
+  assert.match(html, /<link rel="icon" href="\.\/assets\/icon-warcraft-192\.png" sizes="192x192"/);
+  assert.match(html, /<link rel="apple-touch-icon" href="\.\/assets\/icon-warcraft-192\.png">/);
   assert.match(html, /<link rel="manifest" href="\.\/manifest\.webmanifest">/);
 });
 

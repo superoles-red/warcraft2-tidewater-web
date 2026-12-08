@@ -1,28 +1,19 @@
 // BEGIN GENERATED SHELL
-const BUILD = '88ff6aec5be16bf6';
+const BUILD = '5ede35d3c45e2efb';
 const PACKAGE_FINGERPRINT = '24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73';
 const FILES = [
-  ["assets/icon-192-v2.png","sha256-uQxWandqjBe+0CyefrvqcQTa7Q2vSPyfpp5Wy41Npbc="],
-  ["assets/icon-192-v3.png","sha256-kiIjlWecgSIgXS+4H4nN10vViOtYaAGBPhBDqOA3jCg="],
-  ["assets/icon-192.png","sha256-uQxWandqjBe+0CyefrvqcQTa7Q2vSPyfpp5Wy41Npbc="],
-  ["assets/icon-512-v2.png","sha256-w4AC6qMLo0IkYDYsfE/g5kEopqHwuIxR7uLFZ7t9EIQ="],
-  ["assets/icon-512-v3.png","sha256-w4AC6qMLo0IkYDYsfE/g5kEopqHwuIxR7uLFZ7t9EIQ="],
-  ["assets/icon-512.png","sha256-w4AC6qMLo0IkYDYsfE/g5kEopqHwuIxR7uLFZ7t9EIQ="],
-  ["assets/icon-maskable-512-v2.png","sha256-y/mFmkT0laXHpV66kscgaQrSFKKPpigSJaikavhAQ+Y="],
-  ["assets/icon-maskable-512-v3.png","sha256-y/mFmkT0laXHpV66kscgaQrSFKKPpigSJaikavhAQ+Y="],
-  ["assets/icon-maskable-512.png","sha256-y/mFmkT0laXHpV66kscgaQrSFKKPpigSJaikavhAQ+Y="],
-  ["assets/icon-v2.svg","sha256-d8rPMQ/lxCHiSPw4CdCqGOZL9ENhSEFR3VHyBiYe6bY="],
-  ["assets/icon-v3.svg","sha256-d8rPMQ/lxCHiSPw4CdCqGOZL9ENhSEFR3VHyBiYe6bY="],
-  ["assets/icon.svg","sha256-d8rPMQ/lxCHiSPw4CdCqGOZL9ENhSEFR3VHyBiYe6bY="],
+  ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
+  ["assets/icon-warcraft-512.png","sha256-kghaPfFk2V1c9cj2j+LEAXefOmbyhRWyPq27k10PlBU="],
+  ["assets/icon-warcraft-maskable-512.png","sha256-4NuNkUhV586/Zp0toeG8GvAy/Knitqh0WmbIyD/Hfgo="],
   ["css/shell.css","sha256-dZC8QLBDSYB8nPl6C8Uj3HVjTivvL7ru06Le/I8fgz4="],
   ["game-package-profile.json","sha256-9rsgFhKSt4unEDRAyCc+lepi773UIzEBHudDRj9TGbQ="],
-  ["index.html","sha256-04B7QcX+9XRuK8VbRxSOCtgbR8V3ODkJE2RxkyPup/8="],
+  ["index.html","sha256-JnTGpqIdq5qUmadFIOwaHrJ2X6rDFdbDZhOq3kYTb/M="],
   ["js/game-package.js","sha256-RTqj8VhCGbf5sskh5oXsCEa4rw3K28109eSstEbSgCk="],
   ["js/intake.js","sha256-k4KMNE1Dpq6U3/pqI6u8wH8mAdTmkjNCy45vzL5X1tU="],
-  ["js/shell.js","sha256-q1JykCn7D86r/H3xPN/ZbOiV5e4L6l249p9btY+TdyA="],
+  ["js/shell.js","sha256-lTvTCnIe4CtcKSj9ggHm8qe+E/9gelSIXKkEds56/ow="],
   ["locales/en.json","sha256-uMutZEvecS+R0amCbIRXe+2+tKAv7WnkyJNBkCaPhXU="],
   ["locales/ru.json","sha256-n4TKU64wU+2F3DBbGFyEuPxQtHwNSHbQ0ULWOcDcA0U="],
-  ["manifest.webmanifest","sha256-NoY+C/aN+kbKKhTYrkhoCYIwNH/ALzoEDA9dMgSqOHU="],
+  ["manifest.webmanifest","sha256-JkGxMdFFB7kaDqswepi9ZoQjv/9htS/ukFzIVHDBi0c="],
   ["play/act-interlude.css","sha256-57ccZKSgV356Lb0I5E+/iZfyqZIpKqqYCQUwquMSmXM="],
   ["play/act-interlude.js","sha256-KBKhsEkirrSd5842V7KrERu5KIlnAaXWyccAEyxMs58="],
   ["play/battle.css","sha256-a6Ko3AslJPk27p+dlPN1jL5Qw9ue/bXay6wv0+/SjLA="],
@@ -34,7 +25,7 @@ const FILES = [
   ["play/files-ui.js","sha256-ZpfOYs7QY3C9VN9j+zdpR4uzj+yp5qhd2EwVlI40lrs="],
   ["play/finale-ui.css","sha256-jMK7rTHY2Wx18LLX1PsKcwBTHznXQQx9i6PvXiM50f0="],
   ["play/finale-ui.js","sha256-jezi8W3PpntZ+jN/j08CX1/FWSmrzpxP2rHMEe2vwqY="],
-  ["play/index.html","sha256-GcbHQwrGSjUzd4i2R6B96oVDkhqMnSD7jczbhB2e36M="],
+  ["play/index.html","sha256-v6wo0N4rVhNXwpTBovF3sjYFPqqRxHh2pUbXCvl2fD0="],
   ["play/lib/dune-controls.js","sha256-SnA5fAcZZayrZ4VkVvJikBBHJL0q7CXfCCUGAS5lbyE="],
   ["play/lib/independent-camera-pilot.js","sha256-KZBtzt5k7Az48fbwjVpsuJmPpBaN9w4CtDq7s8e+Lrs="],
   ["play/lib/legacy-files.js","sha256-iYbR1z1zY0FLsNccNCnyckPSdeIZqMKlWckVJeDO6yw="],
@@ -161,12 +152,24 @@ async function installShell() {
     if (!alreadyReady) await caches.delete(CACHE_NAME);
     throw error;
   }
+  const active = self.registration.active;
   // An old onboarding-only worker has no release marker and no running games.
-  if (!self.registration.active || previous.length === 0) await self.skipWaiting();
+  if (!active || previous.length === 0) {
+    await self.skipWaiting();
+    return;
+  }
+  // The installation page can take an update even before there is a game
+  // package. Keep any existing game window on the menu-gated update path.
+  const windows = await controlledWindows();
+  if (windows.some(client => playDocument(new URL(client.url).pathname))) return;
+  const info = await ask(active, 'WC2_SHELL_INFO');
+  if (!await sourceCache(info?.build)) return;
+  await writePins({previous: info.build, clients: {}});
+  await self.skipWaiting();
 }
 self.addEventListener('install', event => event.waitUntil(installShell()));
 
-function menuState(client) {
+function ask(recipient, type) {
   return new Promise(resolve => {
     const channel = new MessageChannel();
     function finish(value) {
@@ -176,7 +179,7 @@ function menuState(client) {
     }
     const timeout = setTimeout(() => finish(null), 1500);
     channel.port1.onmessage = event => finish(event.data);
-    try { client.postMessage({type: 'WC2_CHECK_MENU'}, [channel.port2]); }
+    try { recipient.postMessage({type}, [channel.port2]); }
     catch { finish(null); }
   });
 }
@@ -195,7 +198,7 @@ async function stageActivation(requester, current) {
       !await sourceCache(current)) return false;
   const collect = async () => {
     const games = (await controlledWindows()).filter(client => playDocument(new URL(client.url).pathname));
-    const states = await Promise.all(games.map(menuState));
+    const states = await Promise.all(games.map(client => ask(client, 'WC2_CHECK_MENU')));
     if (!games.some(client => client.id === requester.id) ||
         states.some(state => !state?.ready || !validBuild(state.build))) return null;
     const pins = Object.fromEntries(games.map((client, index) => [client.id, states[index].build]));

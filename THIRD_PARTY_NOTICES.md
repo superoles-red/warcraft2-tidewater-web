@@ -1,7 +1,7 @@
 # Third-party notices
 
-This repository contains code only. It does not contain Warcraft II game data:
-no MPQ archives, maps, art, music, voice, videos or extracted assets.
+The public shell includes the app icon used in the earlier Tidewater pilot.
+Warcraft II game archives, maps and media are supplied through the local game ZIP.
 
 ## Tidewater engine
 
@@ -20,14 +20,15 @@ in this repository. If you redistribute this project or a build of it, keep the
 MPL-2.0 notices and make the source of the modified Tidewater files available as
 required by the MPL-2.0.
 
-The project does not link against or distribute any Blizzard code or data.
+The browser runtime and compiled engine come from Tidewater.
 
 ## Warcraft II
 
 Warcraft II is a trademark of Blizzard Entertainment, Inc. This project is not
 affiliated with, endorsed by or sponsored by Blizzard Entertainment. A legally
 acquired copy of Warcraft II Battle.net Edition is required to play; the game
-files are supplied by the player and are never part of this repository.
+files are supplied by the player. The Warcraft II app icon remains the artwork
+of its original rights holders.
 
 ## Shell code
 
