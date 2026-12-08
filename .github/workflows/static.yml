@@ -26,3 +26,5 @@ jobs:
           python-version: "3.12"
       - name: Static acceptance (no game data, no dependencies)
         run: npm run accept:static
+      - name: Verify the Pages shell fingerprint and allowlist
+        run: python3 tools/build_pages.py --check

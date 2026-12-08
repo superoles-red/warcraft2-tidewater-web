@@ -5,14 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#12100d">
-  <meta name="description" content="A clean-room browser shell for Warcraft II. Bring your own game files; no game data is included.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Play Warcraft II on Tidewater using your own Battle.net Edition game package.">
   <title>Warcraft II Web</title>
   <link rel="icon" href="./assets/icon-v3.svg" type="image/svg+xml">
   <link rel="icon" href="./assets/icon-192-v3.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="./assets/icon-192-v3.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./css/shell.css">
-  <script type="module" src="./js/shell.js"></script>
+  <link rel="stylesheet" href="./css/shell.css?v=1.0.0">
+  <script type="module" src="./js/shell.js?v=1.0.0"></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="a11y.skip">Skip to content</a>
@@ -110,16 +113,16 @@
 
       <div class="panel panel-home">
         <h1 id="home-title">Warcraft II Web</h1>
-        <p class="lead" data-i18n="home.lead">Add your game files. They stay on this device.</p>
-        <button class="button primary huge wide" type="button" data-nav="add-files" data-i18n="home.add">Add game files</button>
-        <p class="fineprint home-hint" data-i18n="home.addHint">ZIP, ISO or a folder with War2Dat.mpq. One file is enough.</p>
-        <button class="link-button" type="button" data-open-help data-i18n="home.help">Where to find the files?</button>
+        <p class="lead" data-i18n="home.lead">Import your Warcraft II game package once to play offline.</p>
+        <button class="button primary huge wide" type="button" data-play hidden data-i18n="home.play">Play</button>
+        <button class="button wide" type="button" data-nav="add-files" data-i18n="home.add">Add game ZIP</button>
+        <p id="home-package-status" class="fineprint" role="status" data-fallback="Checking the package…" hidden></p>
         <p class="fineprint" data-i18n="home.note">You need your own Warcraft II Battle.net Edition.</p>
       </div>
 
       <footer class="footer">
         <button class="link-button" type="button" data-nav="about" data-i18n="home.about">About</button>
-        <span class="version" data-version>0.2.3</span>
+        <span class="version" data-version>1.0.0</span>
       </footer>
     </section>
 
@@ -132,45 +135,12 @@
       </header>
 
       <div class="panel">
-        <p class="muted small" data-i18n="files.needed">War2Dat.mpq is the main file (~26 MB). War2Patch.mpq is nice to have; Install.mpq adds music and videos.</p>
-        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-describedby="files-supported">
-          <span class="drop-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17z"/></svg>
-          </span>
-          <span class="drop-title" data-i18n="files.dropTitle">Drop your game folder, archive or files</span>
-          <span class="muted small" data-i18n="files.or">or</span>
-          <span class="button primary" data-i18n="files.choose">Choose files</span>
-        </div>
-        <input id="file-input" type="file" multiple hidden>
-        <input id="folder-input" type="file" webkitdirectory multiple hidden>
-
-        <button class="button ghost wide" type="button" id="choose-folder" data-i18n="files.chooseFolder">Choose a folder</button>
-        <p class="hint" id="files-supported" data-i18n="files.supported">Folder, ZIP, ISO or separate files. Names can be anything — we look inside.</p>
-        <button class="link-button" type="button" data-open-help data-i18n="files.help">Where to find the files?</button>
-      </div>
-
-      <div class="panel result" id="result" hidden>
-        <h2 data-i18n="files.resultTitle">Check</h2>
-        <ul class="rows">
-          <li data-row="war2dat"><span class="row-name">War2Dat.mpq</span><span class="row-tag" data-i18n="files.required">Required</span><span class="row-state" data-state>—</span></li>
-          <li data-row="war2patch"><span class="row-name">War2Patch.mpq</span><span class="row-tag" data-i18n="files.recommended">Recommended</span><span class="row-state" data-state>—</span></li>
-          <li data-row="install"><span class="row-name">Install.mpq</span><span class="row-tag optional" data-i18n="files.media">Media</span><span class="row-state" data-state>—</span></li>
-        </ul>
-        <p class="status-line" id="result-line" role="status"></p>
-        <p class="fineprint" id="result-note" data-i18n="files.resultNote" hidden>Files checked. Packing is the next step and arrives in the next update.</p>
-        <div class="actions">
-          <button class="button" type="button" id="pick-again" data-i18n="files.again">Choose something else</button>
-        </div>
-        <details class="details">
-          <summary data-i18n="files.details">Details</summary>
-          <pre id="result-details"></pre>
-        </details>
-      </div>
-
-      <div class="panel error" id="error" hidden>
-        <h2 data-i18n="files.errorTitle">Not working yet</h2>
-        <p id="error-text"></p>
-        <button class="button wide" type="button" id="error-again" data-i18n="files.again">Choose something else</button>
+        <p class="muted small" data-i18n="files.needed">Choose the ZIP prepared for this Tidewater port from Files or iCloud Drive.</p>
+        <button class="button primary wide" id="dropzone" type="button" data-i18n="files.choose">Choose game ZIP</button>
+        <input id="file-input" type="file" accept=".zip,application/zip" hidden>
+        <progress id="package-progress" aria-label="Package installation" data-i18n-aria-label="files.progress" hidden></progress>
+        <p id="package-status" class="status-line" role="status" data-fallback="Checking the package…" hidden></p>
+        <button class="button wide" type="button" data-play hidden data-i18n="home.play">Play</button>
       </div>
     </section>
 
@@ -190,7 +160,7 @@
         <button class="button ghost wide" type="button" id="settings-install" data-i18n="settings.installBtn">Install app</button>
         <button class="button ghost wide" type="button" data-nav="about" data-i18n="settings.about">About</button>
         <p class="fineprint" id="offline-state" data-i18n="settings.offlineChecking">Checking offline shell…</p>
-        <p class="fineprint"><span data-i18n="settings.version">Version</span> <span data-version>0.2.3</span></p>
+        <p class="fineprint"><span data-i18n="settings.version">Version</span> <span data-version>1.0.0</span></p>
       </div>
     </section>
 
@@ -202,8 +172,8 @@
         <span class="icon-button spacer" aria-hidden="true"></span>
       </header>
       <div class="panel">
-        <p data-i18n="about.lead">A clean-room browser shell for Warcraft II, built on the open-source Tidewater engine.</p>
-        <p data-i18n="about.noData">No game data is included. You need your own Warcraft II Battle.net Edition.</p>
+        <p data-i18n="about.lead">A mobile adaptation of Warcraft II: Battle.net Edition built on Tidewater, with campaigns, custom scenarios and offline play.</p>
+        <p data-i18n="about.noData">Use your own Battle.net Edition game package. The files are imported and stored on this device.</p>
         <p data-i18n="about.legal">Warcraft II is a trademark of Blizzard Entertainment. This project is not affiliated with Blizzard.</p>
         <p data-i18n="about.license">Shell code: MIT. Tidewater engine: MPL-2.0.</p>
         <p><a class="text-link" href="https://github.com/superoles-red/warcraft2-tidewater-web" target="_blank" rel="noopener" data-i18n="about.source">Source code</a></p>
@@ -212,30 +182,6 @@
     </section>
   </main>
 
-  <dialog id="help-dialog" aria-labelledby="help-title">
-    <div class="sheet">
-      <header class="sheet-head">
-        <h2 id="help-title" data-i18n="help.title">Where to find the files</h2>
-        <button class="icon-button" type="button" id="help-close" aria-label="Close" data-i18n-aria-label="a11y.close">✕</button>
-      </header>
-      <p data-i18n="help.need">You need your own Warcraft II Battle.net Edition (Windows, 1999) — an installed game folder, a ZIP of it, or an ISO image.</p>
-      <p data-i18n="help.file">The main file is War2Dat.mpq (~26 MB). One War2Dat.mpq is enough; War2Patch.mpq (~270 KB) is optional, and Install.mpq holds music and videos.</p>
-      <p data-i18n="help.noDos">The 1995 DOS version and Warcraft II Remastered will not work. You need the Battle.net Edition with MPQ files.</p>
-      <p data-i18n="help.installer">Installers and repacks (Setup.exe, Data*.dxn) do not run in the browser. Install the game on a computer, then transfer the game folder or a ZIP with War2Dat.mpq.</p>
-      <p data-i18n="help.where">Buy it on GOG, use your old CD, or look for a Battle.net Edition ISO / folder. Old Windows editions also work if they have War2Dat.mpq.</p>
-      <p class="help-label" data-i18n="help.searchLabel">Search the web for:</p>
-      <div class="queries">
-        <button class="query" type="button" data-copy="Warcraft II Battle.net Edition GOG"><span>Warcraft II Battle.net Edition GOG</span><small data-i18n="help.copied">Copied</small></button>
-        <button class="query" type="button" data-copy="Warcraft II Battle.net Edition ISO"><span>Warcraft II Battle.net Edition ISO</span><small data-i18n="help.copied">Copied</small></button>
-        <button class="query" type="button" data-copy="War2Dat.mpq"><span>War2Dat.mpq</span><small data-i18n="help.copied">Copied</small></button>
-      </div>
-      <p class="fineprint" data-i18n="help.safety">We do not provide links and do not check third-party sites. Avoid sites that ask for a card or SMS; GOG is the safe legal option.</p>
-      <p class="fineprint" data-i18n="help.privacy">Your files are never uploaded.</p>
-      <button class="button primary wide" type="button" id="help-ok" data-i18n="help.ok">Got it</button>
-    </div>
-  </dialog>
-
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <noscript><p class="noscript">This app needs JavaScript. The install steps above still work.</p></noscript>
 </body>
 </html>

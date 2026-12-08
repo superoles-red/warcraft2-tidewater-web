@@ -1,131 +1,54 @@
-# Warcraft II Web
+# Warcraft II Tidewater Web
 
-A clean-room browser shell for **Warcraft II**, built on the open-source
-[Tidewater](https://github.com/nlwstein/tidewater) engine. You bring your own
-game files; this repository ships none.
+A mobile adaptation of Warcraft II: Battle.net Edition built on the open-source
+[Tidewater](https://github.com/nlwstein/tidewater) engine. It includes the
+campaigns and custom scenarios, with touch controls, English and Russian, and
+compact audio and video. This repository ships no game data.
 
-**Project status: R2 — onboarding preview.** The app can be installed and checks
-the game files you bring: a folder, ZIP, ISO or separate files (renamed files are
-detected by content). **It is install-only:** the game does not run in a browser
-tab. File packing and actual battles are the next steps.
+[Open the app](https://superoles-red.github.io/warcraft2-tidewater-web/)
 
-Live preview: https://superoles-red.github.io/warcraft2-tidewater-web/
+## Install on iPhone
 
-## What this is
+1. Open the site in Safari. Tap **Share → Add to Home Screen** and enable **Open as Web App** if shown.
+2. Open the icon. Use **Add game ZIP** and choose your prepared Tidewater package in Files or iCloud Drive.
+3. Import the package once. The app opens the game when it finishes. To check offline play, close the app, turn on airplane mode, and open the icon again.
 
-- A static web app (no server, no build step) that can be installed as a PWA.
-- A clean repository: no MPQ archives, maps, art, music, voice or video from the
-  retail game, and no such files in the git history.
-- A BYOP (bring your own package) flow: pick your own `War2Dat.mpq` (one file
-  is enough), or `War2Patch.mpq` / `Install.mpq` for extras. A folder, ZIP or
-  ISO image containing them also works. Inspection happens locally; nothing is
-  uploaded.
-- The current preview reports found/missing files, DOS editions, installers and
-  repacks, and unsupported images. Packing and storage come next; RAR/7z and
-  installers are detected but not unpacked.
+Game files are verified against the package profile and copied into storage on
+this device. Keep the personal ZIP in Files or iCloud Drive as your backup. The
+package includes the original pilot's compact audio and video, scenarios and
+Russian media. Change language in the game's settings without another download.
 
-## What this is not
+Use **Files → Update** to check for a new shell. The shell updates separately
+from the ZIP and applies on a safe menu screen. **Replace Game ZIP** opens the
+local file picker. **Export Save** and **Import Save** transfer campaign progress
+and the selected mission. The **Continue** slot preserves the current battle
+and camera on the same installation.
 
-- It is not a distribution of Warcraft II. No game data is provided, and no
-  download links, keys or copyrighted assets are included.
-- It is not affiliated with Blizzard Entertainment. Warcraft II is a trademark
-  of Blizzard Entertainment, Inc.
-
-## Game files you will need
-
-| File | Size | Status | Notes |
-|---|---:|---|---|
-| `War2Dat.mpq` | ~26 MB | required | Core game archives |
-| `War2Patch.mpq` | ~270 KB | optional | Patch data; the game runs without it |
-| `Install.mpq` | ~470 MB | optional | Music, voice, videos |
-| `Maps/` | ~13 MB | optional | Extra Quick Battle maps |
-| `GameSFX/` | ~22 MB | optional | Extracted sound effects |
-
-Use a legally acquired **Warcraft II Battle.net Edition** (GOG or CD). This
-project does not provide the game files. DOS, Remastered, incomplete copies and
-installers/repacks are reported with a short explanation instead of a generic
-error.
-
-The install screen is the only way in: browser tabs redirect to it, and the
-welcome/game screens are available only in the installed app. This is deliberate
-so the experience matches a home-screen app.
-
-## Run locally
+## Development
 
 ```sh
-python3 -m http.server 8080
-# open http://localhost:8080/
+python3 tools/build_pages.py --write
+npm run accept:static
+python3 tools/build_pages.py --output /tmp/wc2-pages
+python3 -m http.server 8080 --bind 127.0.0.1 --directory /tmp/wc2-pages
 ```
 
-or `npm run serve` (no dependencies are installed).
+The release manifest fingerprints the public assets, runtime and WASM. A
+separate private data profile lists the expected resources and hashes. The
+service worker serves imported files from local storage, including byte ranges
+for audio and video. GitHub Pages serves the clean `main` checkout.
 
-## Verify
-
-Requirements: Node.js 20+ and Python 3.9+.
+To create the personal archive from the prepared local Tidewater pilot, use the
+following with a new output path outside the checkout. The builder verifies each
+resource against that pilot's `assets.json`.
 
 ```sh
-npm test                  # shell contract tests
-npm run check:data        # no game data in the working tree
-npm run check:history     # no game data in any git blob
-npm run accept:static     # all of the above
+python3 tools/build_game_package.py /path/to/prepared-pilot "/private/path/Warcraft II Tidewater.zip"
 ```
 
-`accept:static` is the static gate. It does not prove that the game works; that
-gate arrives with the engine in later releases. CI runs the same command.
+## Engine and licenses
 
-## Structure
-
-```
-index.html              shell UI (screens: home, add files, install, about, settings)
-css/shell.css           our styles
-js/shell.js             screens, install gate, RU/EN switching, file results
-js/intake.js            local file inspection (MPQ magic, ZIP/ISO listing)
-locales/                interface texts (our own strings)
-assets/                 neutral app icons (our own artwork)
-sw.js                   service worker: caches the shell only
-manifest.webmanifest    PWA manifest
-source/                 Tidewater source overlay (MPL-2.0), no game data
-tools/check_no_game_data.py
-tests/shell.test.mjs    shell contract and data policy
-tests/intake.test.mjs   MPQ/ZIP/ISO detection and summary logic
-```
-
-## Engine source
-
-`source/` is the browser host and engine override set for Tidewater pinned at
-`aca98d2c889d80741e1dc428ebf3043ade16e6e3`. To build the WebAssembly engine,
-copy the contents of `source/` over that Tidewater checkout and run:
-
-```sh
-cargo build --locked --release -p tidewater-web --target wasm32-unknown-unknown
-```
-
-The compiled `tidewater_web.wasm` is not committed yet. The build was
-reproduced locally in W2-020; committing the artifact is decided in W2-026.
-
-## Data policy
-
-- The repository and history are checked by `tools/check_no_game_data.py`.
-- Forbidden: `*.mpq`, `*.pud`, `*.smk`, extracted audio/video/images from the
-  game, and the old prototype's `art/`, `game/`, `scenarios/` folders.
-- Images in this repository are allowed only under `assets/` and must be our own
-  neutral artwork.
-- The service worker caches only the shell file list. Game data will never go
-  into the shell cache.
-
-## Licenses
-
-- Shell code, tooling and icons: MIT — see [LICENSE](LICENSE).
-- Tidewater engine and modified crates in `source/`: MPL-2.0 — see
-  [LICENSE-TIDEWATER.txt](LICENSE-TIDEWATER.txt).
-- Full attribution: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Roadmap
-
-| Version | Contents |
-|---|---|
-| R1 (done) | installable shell, add-files guidance, RU/EN interface, legal pages |
-| R2 (in progress) | install gate, welcome, all-eating file check, RU/EN; next: unpack/store, content passport, battle atlases, battles, saves |
-| R3 | compact media (music, voice, videos), original menu look |
-| R4 | edition matrix, resilience, devices |
-| R5 | release and old-preview cleanup |
+The engine is [Tidewater at aca98d2](https://github.com/nlwstein/tidewater/tree/aca98d2c889d80741e1dc428ebf3043ade16e6e3).
+The source overlay corresponds to the playable WASM. See [build provenance](source/README.md),
+[Tidewater's MPL-2.0 license](LICENSE-TIDEWATER.txt), the shell's [MIT license](LICENSE),
+and [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -23,7 +23,7 @@ SKIP_DIRS = {".git", "node_modules", "local", ".local", "test-results", "__pycac
 
 FORBIDDEN_EXTENSIONS = {
     ".mpq", ".pud", ".smk", ".wav", ".mp3", ".m4a", ".ogg", ".flac",
-    ".mp4", ".webm", ".avi", ".bik", ".grp", ".pcx", ".fnt", ".wdf",
+    ".mp4", ".webm", ".avi", ".bik", ".grp", ".pcx", ".fnt", ".wdf", ".zip",
 }
 
 FORBIDDEN_ROOT_DIRS = {"art", "game", "scenarios", "gamesfx", "maps"}
@@ -63,6 +63,9 @@ def check_path(relative):
         fail("forbidden extension: " + relative)
     if parts and parts[0].lower() in FORBIDDEN_ROOT_DIRS:
         fail("forbidden game-data directory: " + relative)
+    if len(parts) > 2 and parts[0] == "play" and parts[1].lower() in FORBIDDEN_ROOT_DIRS:
+        if relative != "play/scenarios/data.js":
+            fail("private game resource in play/: " + relative)
     if suffix in IMAGE_EXTENSIONS and parts and parts[0] != "assets":
         fail("image outside assets/: " + relative)
 

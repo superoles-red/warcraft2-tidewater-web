@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Warcraft II Web",
   "short_name": "Warcraft II",
-  "description": "A clean-room browser shell for Warcraft II. Bring your own game files; no game data is included.",
+  "description": "Warcraft II on Tidewater using your own Battle.net Edition game package.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

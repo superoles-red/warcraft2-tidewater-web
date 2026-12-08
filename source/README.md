@@ -17,5 +17,10 @@ Build instructions:
    cargo build --locked --release -p tidewater-web --target wasm32-unknown-unknown
    ```
 
-The compiled `tidewater_web.wasm` is not committed yet; the reproducible build
-is tracked as W2-020.
+The release ships the gameplay pilot's tested WebAssembly binary as
+`../play/tidewater_web.wasm`, unchanged from pilot revision
+`e746e32`. The matching Rust overlay and binary last changed together in
+pilot revision `7b1bba5ce1ec2ddd91b032d8f418acb11ec242b3`.
+
+SHA-256 of the shipped WASM:
+`615daf7ed619878a2dc18266468948cc85d6272634586d9b84e2f06f124050b3`.

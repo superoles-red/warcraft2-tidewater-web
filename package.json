@@ -1,9 +1,9 @@
 {
   "name": "warcraft2-tidewater-web",
-  "version": "0.2.3-r2",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Clean-room Warcraft II web shell on the Tidewater engine. Bring your own game files; no game data is included.",
+  "description": "Warcraft II: Battle.net Edition web adaptation on Tidewater with local game package import.",
   "license": "MIT",
   "repository": {
     "type": "git",

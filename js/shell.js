@@ -1,23 +1,9 @@
-// Warcraft II Web — R2 onboarding shell.
-//
-// Two jobs:
-//  1. Explain how to install the PWA. The app is usable only when installed:
-//     there is no "continue in the browser" path.
-//  2. Let the player pick any game files, inspect them locally and tell them
-//     what was found or what is missing. Nothing is uploaded or stored yet;
-//     packing/storage are the next steps (W2-012/W2-013).
+import {importGamePackage, readGamePackage} from './game-package.js';
 
-import {
-  analyzeSelection,
-  baseName,
-  collectDroppedItems,
-  collectInputFiles,
-  formatBytes,
-  KIND,
-} from './intake.js';
-
-const VERSION = '0.2.3-r2';
+const VERSION = '1.0.0';
 const LANG_KEY = 'wc2web.lang';
+const GAME_LANG_KEY = 'tidewater-language';
+const managing = new URLSearchParams(location.search).has('manage');
 const LOCALES = ['en', 'ru'];
 const PUBLIC_ROUTES = new Set(['install', 'about']);
 const ROUTES = {
@@ -35,7 +21,10 @@ const state = {
   offline: 'checking',
   prompt: null,
   standalone: false,
-  selection: null,
+  package: null,
+  importing: false,
+  opening: false,
+  packageStatus: '',
 };
 
 function byId(id) {
@@ -56,7 +45,7 @@ function safeSet(key, value) {
 }
 
 function detectLanguage() {
-  const saved = safeGet(LANG_KEY);
+  const saved = safeGet(GAME_LANG_KEY) || safeGet(LANG_KEY);
   if (saved && LOCALES.includes(saved)) return saved;
   const languages = navigator.languages && navigator.languages.length
     ? navigator.languages
@@ -93,7 +82,7 @@ function guardedRoute(route) {
 }
 
 function defaultRoute() {
-  return isStandalone() ? 'home' : 'install';
+  return isStandalone() ? (managing ? 'add-files' : 'home') : 'install';
 }
 
 // ---------- language ----------
@@ -133,12 +122,14 @@ function applyDict(data) {
   setOffline(state.offline);
   updateTitle();
   renderPlatform();
+  renderPackage();
 }
 
 async function setLanguage(lang) {
   const next = LOCALES.includes(lang) ? lang : 'en';
   state.lang = next;
   safeSet(LANG_KEY, next);
+  safeSet(GAME_LANG_KEY, next);
   try {
     applyDict(await loadLocale(next));
   } catch (error) {
@@ -167,6 +158,7 @@ function renderRoute(route, options) {
     try { history.replaceState(null, '', '#' + next); } catch (error) { /* ignore */ }
   }
   state.route = next;
+  renderPackage();
   Object.keys(ROUTES).forEach(name => {
     const screen = byId(ROUTES[name]);
     if (screen) screen.hidden = name !== next;
@@ -201,6 +193,7 @@ function wireNavigation() {
   document.querySelectorAll('[data-nav]').forEach(node => {
     node.addEventListener('click', () => navigate(node.dataset.nav));
   });
+  document.querySelectorAll('[data-play]').forEach(node => node.addEventListener('click', openGame));
 }
 
 // ---------- install ----------
@@ -280,220 +273,73 @@ function wireInstall() {
   sync();
 }
 
-// ---------- files ----------
+// ---------- game package ----------
 
-function resetFilePanels() {
-  const result = byId('result');
-  const error = byId('error');
-  if (result) result.hidden = true;
-  if (error) error.hidden = true;
-  state.selection = null;
-}
-
-function showChecking() {
-  const result = byId('result');
-  const error = byId('error');
-  if (error) error.hidden = true;
-  if (result) {
-    result.hidden = false;
-    result.querySelectorAll('.rows li').forEach(row => {
-      row.dataset.found = 'none';
-      const value = row.querySelector('[data-state]');
-      if (value) value.textContent = '—';
-    });
-    const line = byId('result-line');
-    if (line) {
-      line.className = 'status-line';
-      line.textContent = dict('files.checking', 'Checking…');
-    }
-    const note = byId('result-note');
-    if (note) note.hidden = true;
-    const details = byId('result-details');
-    if (details) details.textContent = '';
-  }
-}
-
-function renderResult(summary) {
-  const result = byId('result');
-  const error = byId('error');
-  if (error) error.hidden = true;
-  if (!result) return;
-  result.hidden = false;
-
-  const roles = ['war2dat', 'war2patch', 'install'];
-  roles.forEach(role => {
-    const row = result.querySelector('[data-row="' + role + '"]');
-    if (!row) return;
-    const found = summary.found[role];
-    const value = row.querySelector('[data-state]');
-    if (found) {
-      row.dataset.found = 'true';
-      if (value) value.textContent = dict('files.found', 'found');
-    } else {
-      row.dataset.found = role === 'war2dat' ? 'false' : 'none';
-      if (value) value.textContent = role === 'war2dat'
-        ? dict('files.missing', 'not found')
-        : '—';
-    }
+function renderPackage() {
+  document.querySelectorAll('[data-play]').forEach(button => {
+    button.hidden = !state.package;
+    button.disabled = state.opening || state.importing;
   });
-
-  let statusKey = 'resultUnknown';
-  if (summary.status === 'ok') statusKey = 'resultOk';
-  else if (summary.status === 'dos') statusKey = 'resultDos';
-  else if (summary.status === 'installer') statusKey = 'resultInstaller';
-  else if (summary.status === 'unsupportedArchive') statusKey = summary.containers.rar ? 'resultRar' : 'result7z';
-  else if (summary.status === 'archiveImage') statusKey = 'resultArchiveImage';
-  else if (summary.status === 'archiveNested') statusKey = 'resultArchiveNested';
-  else if (summary.status === 'discImage') statusKey = 'resultDiscImage';
-  else if (summary.status === 'archiveNoFiles') statusKey = summary.containers.iso ? 'resultIsoEmpty' : 'resultArchiveNoFiles';
-  const line = byId('result-line');
-  if (line) {
-    line.className = 'status-line ' + (summary.status === 'ok' ? 'ok' : summary.status === 'notFound' ? 'bad' : 'warn');
-    line.textContent = dict('files.' + statusKey, statusKey);
+  const progress = byId('package-progress');
+  progress.hidden = !state.importing;
+  byId('dropzone').disabled = state.importing || state.opening;
+  const key = state.packageStatus || (state.package ? 'files.ready' : '');
+  for (const id of ['home-package-status', 'package-status']) {
+    const status = byId(id);
+    status.hidden = !key;
+    status.textContent = key ? dict(key, status.dataset.fallback) : '';
   }
-  const note = byId('result-note');
-  if (note) note.hidden = summary.status !== 'ok';
-
-  const details = byId('result-details');
-  if (details) {
-    const lines = [];
-    lines.push(dict('files.detailsFiles', 'Files') + ': ' + summary.files + ' (' + formatBytes(summary.bytes) + ')');
-    const parts = [];
-    if (summary.containers.zip) parts.push('ZIP ' + summary.containers.zip);
-    if (summary.containers.iso) parts.push('ISO ' + summary.containers.iso);
-    if (summary.containers.rar) parts.push('RAR ' + summary.containers.rar);
-    if (summary.containers['7z']) parts.push('7z ' + summary.containers['7z']);
-    if (summary.containers.exe) parts.push('EXE ' + summary.containers.exe);
-    if (parts.length) lines.push(dict('files.detailsContainers', 'Archives') + ': ' + parts.join(', '));
-    roles.forEach(role => {
-      const found = summary.found[role];
-      lines.push(role + ': ' + (found
-        ? found.path + ' (' + formatBytes(found.size) + (found.inside ? ', ' + dict('files.detailsInside', 'inside archive') : '') + ')'
-        : dict('files.detailsNone', 'not found')));
-    });
-    const unrecognised = (summary.entries || [])
-      .filter(entry => entry.kind === KIND.MPQ && !entry.inside && !Object.values(summary.found).some(found => found && found.path === entry.path))
-      .map(entry => entry.path);
-    if (unrecognised.length) lines.push(dict('files.detailsUnrecognised', 'Other MPQ files') + ': ' + unrecognised.slice(0, 10).join(', '));
-    if (summary.dos) lines.push(dict('files.detailsDos', 'DOS data found'));
-    const signalNames = summary.signals && summary.signals.names ? summary.signals.names : [];
-    if (signalNames.length) lines.push(dict('files.detailsSignals', 'Installers / other archives') + ': ' + signalNames.join(', '));
-    details.textContent = lines.join('\n');
-  }
-  result.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function showError() {
-  const result = byId('result');
-  const error = byId('error');
-  if (result) result.hidden = true;
-  if (error) error.hidden = false;
-  const text = byId('error-text');
-  if (text) text.textContent = dict('files.errorText', 'Could not read the selection. Try a folder or fewer files.');
+async function openGame() {
+  if (!isStandalone() || state.importing || state.opening || !state.package) return;
+  state.opening = true;
+  state.packageStatus = 'files.opening';
+  renderPackage();
+  if (await waitForGameWorker()) {
+    if (!safeGet(GAME_LANG_KEY)) safeSet(GAME_LANG_KEY, state.lang);
+    location.replace(new URL('./play/index.html', location.href));
+    return;
+  }
+  state.opening = false;
+  state.packageStatus = 'files.connection';
+  renderPackage();
 }
 
-async function handleSelection(items) {
-  if (!items || !items.length) return;
-  showChecking();
+async function handleSelection(file) {
+  if (!file || state.importing || state.opening || !isStandalone()) return;
+  state.importing = true;
+  state.packageStatus = 'files.checking';
+  const progress = byId('package-progress');
+  progress.removeAttribute('value');
+  renderPackage();
   try {
-    const summary = await analyzeSelection(items);
-    state.selection = summary;
-    renderResult(summary);
+    state.package = await importGamePackage(file, {onProgress: ({loaded, total}) => {
+      progress.max = total;
+      progress.value = loaded;
+    }});
+    state.packageStatus = 'files.ready';
   } catch (error) {
-    showError();
+    if (error.name === 'QuotaExceededError') state.packageStatus = 'files.storageFull';
+    else if (error.code === 'profileUnavailable') state.packageStatus = 'files.connection';
+    else state.packageStatus = 'files.errorText';
+    return;
+  } finally {
+    state.importing = false;
+    renderPackage();
   }
+  await openGame();
 }
 
 function wireFiles() {
   const dropzone = byId('dropzone');
-  const fileInput = byId('file-input');
-  const folderInput = byId('folder-input');
-  const folderButton = byId('choose-folder');
-  if (!dropzone || !fileInput) return;
-
-  const openFiles = () => { fileInput.value = ''; fileInput.click(); };
-  dropzone.addEventListener('click', openFiles);
-  dropzone.addEventListener('keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      openFiles();
-    }
-  });
-  fileInput.addEventListener('change', async () => {
-    await handleSelection(await collectInputFiles(fileInput));
-  });
-  if (folderInput && folderButton) {
-    folderInput.addEventListener('change', async () => {
-      await handleSelection(await collectInputFiles(folderInput));
-    });
-    folderButton.addEventListener('click', () => {
-      folderInput.value = '';
-      folderInput.click();
-    });
-    if (detectPlatform() === 'ios' || !('webkitdirectory' in folderInput)) folderButton.hidden = true;
-  }
-
-  let depth = 0;
-  dropzone.addEventListener('dragenter', event => {
+  const input = byId('file-input');
+  dropzone.addEventListener('click', () => { input.value = ''; input.click(); });
+  input.addEventListener('change', () => handleSelection(input.files[0]));
+  dropzone.addEventListener('dragover', event => { event.preventDefault(); });
+  dropzone.addEventListener('drop', event => {
     event.preventDefault();
-    depth += 1;
-    dropzone.classList.add('over');
-  });
-  dropzone.addEventListener('dragover', event => {
-    event.preventDefault();
-  });
-  dropzone.addEventListener('dragleave', event => {
-    event.preventDefault();
-    depth = Math.max(0, depth - 1);
-    if (!depth) dropzone.classList.remove('over');
-  });
-  dropzone.addEventListener('drop', async event => {
-    event.preventDefault();
-    depth = 0;
-    dropzone.classList.remove('over');
-    if (!event.dataTransfer) return;
-    await handleSelection(await collectDroppedItems(event.dataTransfer));
-  });
-
-  const again = byId('pick-again');
-  if (again) again.addEventListener('click', () => { resetFilePanels(); openFiles(); });
-  const errorAgain = byId('error-again');
-  if (errorAgain) errorAgain.addEventListener('click', () => { resetFilePanels(); openFiles(); });
-}
-
-// ---------- help sheet ----------
-
-function wireHelp() {
-  const dialog = byId('help-dialog');
-  if (!dialog) return;
-  const open = () => {
-    if (typeof dialog.showModal === 'function') dialog.showModal();
-    else dialog.setAttribute('open', '');
-  };
-  document.querySelectorAll('[data-open-help]').forEach(node => node.addEventListener('click', open));
-  ['help-close', 'help-ok'].forEach(id => {
-    const button = byId(id);
-    if (button) button.addEventListener('click', () => dialog.close());
-  });
-  dialog.addEventListener('click', event => {
-    if (event.target === dialog) dialog.close();
-  });
-  document.querySelectorAll('.query').forEach(button => {
-    button.addEventListener('click', async () => {
-      const value = button.dataset.copy || '';
-      try {
-        await navigator.clipboard.writeText(value);
-        button.classList.add('copied');
-        setTimeout(() => button.classList.remove('copied'), 1400);
-      } catch (error) {
-        const feedback = button.querySelector('small');
-        if (feedback) {
-          const original = feedback.textContent;
-          feedback.textContent = dict('help.copied', 'Copied');
-          setTimeout(() => { feedback.textContent = original; }, 1400);
-        }
-      }
-    });
+    if (event.dataTransfer?.files.length === 1) handleSelection(event.dataTransfer.files[0]);
   });
 }
 
@@ -510,14 +356,47 @@ function setOffline(kind) {
   if (typeof value === 'string') node.textContent = value;
 }
 
+function gameWorkerInfo(worker) {
+  if (!worker) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const finish = result => {
+      clearTimeout(timer);
+      channel.port1.close();
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish(false), 700);
+    channel.port1.onmessage = event => finish(event.data?.game === true);
+    try { worker.postMessage({type: 'WC2_SHELL_INFO'}, [channel.port2]); }
+    catch { finish(false); }
+  });
+}
+
+function waitForGameWorker() {
+  const service = navigator.serviceWorker;
+  if (!service) return Promise.resolve(false);
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = result => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      service.removeEventListener('controllerchange', check);
+      resolve(result);
+    };
+    const check = async () => {
+      if (await gameWorkerInfo(service.controller)) finish(true);
+    };
+    const timer = setTimeout(() => finish(false), 12000);
+    service.addEventListener('controllerchange', check);
+    check();
+  });
+}
+
 function registerServiceWorker() {
-  if (!('serviceWorker' in navigator) || location.protocol === 'file:') {
-    setOffline('unavailable');
-    return;
-  }
-  navigator.serviceWorker.register('./sw.js')
-    .then(() => setOffline('ready'))
-    .catch(() => setOffline('unavailable'));
+  if (!navigator.serviceWorker) { setOffline('unavailable'); return; }
+  navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'}).catch(() => {});
+  waitForGameWorker().then(ready => setOffline(ready ? 'ready' : 'unavailable'));
 }
 
 // ---------- boot ----------
@@ -531,7 +410,6 @@ function wireGlobal() {
       if (button.dataset.lang !== state.lang) setLanguage(button.dataset.lang);
     });
   });
-  window.addEventListener('online', () => setOffline(state.offline));
 }
 
 async function init() {
@@ -540,12 +418,11 @@ async function init() {
     navigator.standalone === true,
   );
   state.lang = detectLanguage();
+  renderRoute(currentHashRoute() || defaultRoute(), { focus: false });
   wireNavigation();
   wireInstall();
   wireFiles();
-  wireHelp();
   wireGlobal();
-  renderRoute(currentHashRoute() || defaultRoute(), { focus: false });
   try {
     applyDict(await loadLocale(state.lang));
   } catch (error) {
@@ -553,6 +430,9 @@ async function init() {
   }
   renderPlatform();
   registerServiceWorker();
+  if (isStandalone()) state.package = await readGamePackage().catch(() => null);
+  renderPackage();
+  if (state.package && !managing && !currentHashRoute()) openGame();
   document.documentElement.dataset.shell = 'ready';
   document.documentElement.dataset.version = VERSION;
   window.__WC2_SHELL__ = Object.freeze({

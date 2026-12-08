@@ -1,61 +1,317 @@
-// Warcraft II Web — shell service worker (R1).
-// Only the shell is precached. The repository contains no game data, and the
-// shell cache must never hold MPQ archives, maps, art, audio or video.
-
-const VERSION = 'wc2web-shell-0.2.3-r2-1';
-const SHELL = [
-  './',
-  './index.html',
-  './css/shell.css',
-  './js/shell.js',
-  './js/intake.js',
-  './locales/en.json',
-  './locales/ru.json',
-  './manifest.webmanifest',
-  './assets/icon-v3.svg',
-  './assets/icon-192-v3.png',
-  './assets/icon-512-v3.png',
-  './assets/icon-maskable-512-v3.png',
+// BEGIN GENERATED SHELL
+const BUILD = '88ff6aec5be16bf6';
+const PACKAGE_FINGERPRINT = '24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73';
+const FILES = [
+  ["assets/icon-192-v2.png","sha256-uQxWandqjBe+0CyefrvqcQTa7Q2vSPyfpp5Wy41Npbc="],
+  ["assets/icon-192-v3.png","sha256-kiIjlWecgSIgXS+4H4nN10vViOtYaAGBPhBDqOA3jCg="],
+  ["assets/icon-192.png","sha256-uQxWandqjBe+0CyefrvqcQTa7Q2vSPyfpp5Wy41Npbc="],
+  ["assets/icon-512-v2.png","sha256-w4AC6qMLo0IkYDYsfE/g5kEopqHwuIxR7uLFZ7t9EIQ="],
+  ["assets/icon-512-v3.png","sha256-w4AC6qMLo0IkYDYsfE/g5kEopqHwuIxR7uLFZ7t9EIQ="],
+  ["assets/icon-512.png","sha256-w4AC6qMLo0IkYDYsfE/g5kEopqHwuIxR7uLFZ7t9EIQ="],
+  ["assets/icon-maskable-512-v2.png","sha256-y/mFmkT0laXHpV66kscgaQrSFKKPpigSJaikavhAQ+Y="],
+  ["assets/icon-maskable-512-v3.png","sha256-y/mFmkT0laXHpV66kscgaQrSFKKPpigSJaikavhAQ+Y="],
+  ["assets/icon-maskable-512.png","sha256-y/mFmkT0laXHpV66kscgaQrSFKKPpigSJaikavhAQ+Y="],
+  ["assets/icon-v2.svg","sha256-d8rPMQ/lxCHiSPw4CdCqGOZL9ENhSEFR3VHyBiYe6bY="],
+  ["assets/icon-v3.svg","sha256-d8rPMQ/lxCHiSPw4CdCqGOZL9ENhSEFR3VHyBiYe6bY="],
+  ["assets/icon.svg","sha256-d8rPMQ/lxCHiSPw4CdCqGOZL9ENhSEFR3VHyBiYe6bY="],
+  ["css/shell.css","sha256-dZC8QLBDSYB8nPl6C8Uj3HVjTivvL7ru06Le/I8fgz4="],
+  ["game-package-profile.json","sha256-9rsgFhKSt4unEDRAyCc+lepi773UIzEBHudDRj9TGbQ="],
+  ["index.html","sha256-04B7QcX+9XRuK8VbRxSOCtgbR8V3ODkJE2RxkyPup/8="],
+  ["js/game-package.js","sha256-RTqj8VhCGbf5sskh5oXsCEa4rw3K28109eSstEbSgCk="],
+  ["js/intake.js","sha256-k4KMNE1Dpq6U3/pqI6u8wH8mAdTmkjNCy45vzL5X1tU="],
+  ["js/shell.js","sha256-q1JykCn7D86r/H3xPN/ZbOiV5e4L6l249p9btY+TdyA="],
+  ["locales/en.json","sha256-uMutZEvecS+R0amCbIRXe+2+tKAv7WnkyJNBkCaPhXU="],
+  ["locales/ru.json","sha256-n4TKU64wU+2F3DBbGFyEuPxQtHwNSHbQ0ULWOcDcA0U="],
+  ["manifest.webmanifest","sha256-NoY+C/aN+kbKKhTYrkhoCYIwNH/ALzoEDA9dMgSqOHU="],
+  ["play/act-interlude.css","sha256-57ccZKSgV356Lb0I5E+/iZfyqZIpKqqYCQUwquMSmXM="],
+  ["play/act-interlude.js","sha256-KBKhsEkirrSd5842V7KrERu5KIlnAaXWyccAEyxMs58="],
+  ["play/battle.css","sha256-a6Ko3AslJPk27p+dlPN1jL5Qw9ue/bXay6wv0+/SjLA="],
+  ["play/battle.js","sha256-AGYNrrPz7uNR9V7OeB0el+p6q6GEWzBf3qyXCxy383A="],
+  ["play/campaign-ui.js","sha256-HCStn/Wv5YHc6Td6tyEwatwn98eisB2LYVYh49HsYhk="],
+  ["play/checkpoint-store.js","sha256-vg4eC2V8k8Pkzvux87Tos8DTHd6uxFybudeBhMhFyCQ="],
+  ["play/command-descriptions.js","sha256-w/PTFh19y2hhYq2YqO2fw8XCzGEL4sw4d6uDe/bJ5R8="],
+  ["play/engine.js","sha256-/QPc9WzoBSEFIusKxRBBlu8HfGlRNmRzNg7pgl0teWU="],
+  ["play/files-ui.js","sha256-ZpfOYs7QY3C9VN9j+zdpR4uzj+yp5qhd2EwVlI40lrs="],
+  ["play/finale-ui.css","sha256-jMK7rTHY2Wx18LLX1PsKcwBTHznXQQx9i6PvXiM50f0="],
+  ["play/finale-ui.js","sha256-jezi8W3PpntZ+jN/j08CX1/FWSmrzpxP2rHMEe2vwqY="],
+  ["play/index.html","sha256-GcbHQwrGSjUzd4i2R6B96oVDkhqMnSD7jczbhB2e36M="],
+  ["play/lib/dune-controls.js","sha256-SnA5fAcZZayrZ4VkVvJikBBHJL0q7CXfCCUGAS5lbyE="],
+  ["play/lib/independent-camera-pilot.js","sha256-KZBtzt5k7Az48fbwjVpsuJmPpBaN9w4CtDq7s8e+Lrs="],
+  ["play/lib/legacy-files.js","sha256-iYbR1z1zY0FLsNccNCnyckPSdeIZqMKlWckVJeDO6yw="],
+  ["play/lib/legacy-session.js","sha256-XUNm/T8jsE0vF8WHy2j/XTP5P5M2NybSqyqZ/TPzuB8="],
+  ["play/lib/presentation.js","sha256-ZJ7WnRTM8xSENYX99LXcjgzX0DF/AKcsJfGRRTaw+sQ="],
+  ["play/lib/smooth-camera.js","sha256-U+nJ7iJ6RYDC9p2jfEnR+xE6Tzc0DqtCcD9MKN32qzE="],
+  ["play/localization.js","sha256-+3HEnn5zXq9r9kyDZ5f0ZrsrnTHVQ5A93IJCHdVjeic="],
+  ["play/map-renderer.js","sha256-b6P1GKdxHmky9Jt0BQL2Rk+gMGF1VXNO9njqZpE1zdg="],
+  ["play/music-fade.js","sha256-aoHWVGFY+5DM4eEQsBgColOO9532ZEa4052o5d0vBdQ="],
+  ["play/music-loop.js","sha256-WQwTXS5w490dsK5Nh2heyoEfocXFSRmJUj/BiPDYNEs="],
+  ["play/native-video.js","sha256-nyHwik0UU5Eo+Pq6dryjdd0+oi0fKc3xgxfVLv/2h9Q="],
+  ["play/offline.js","sha256-xYY4KUoaaIEdaBmrndvY7D19l57jS+HmzFXUsr9ADn4="],
+  ["play/quick-battle-ui.js","sha256-sj9GWaF01e3Updq83Ya2Q8KAa4UfWtJ3dX72BUqVc5Q="],
+  ["play/results-ui.css","sha256-whrb03tkf1t8LQGGWTknK6XgJmDYXg/3KVqqnEr7zu4="],
+  ["play/results-ui.js","sha256-+6tAwX1K6/F2wvBWStS33caeTZro66+beCBGF2FW1Y0="],
+  ["play/scenarios/data.js","sha256-qiRHzR7T+5/u/DOoWLK5O9AxARVjPpS/Q3n03oViH5k="],
+  ["play/scene-theme.css","sha256-Z5r+o2YUu7ieLTKr0Bqd5K8IHWyZ/Truco+QWqGztt8="],
+  ["play/story-ui.css","sha256-gOeYNPhOnKBhrxpFZf84yJha+x21LiC9yRt0vnFkvp8="],
+  ["play/story-ui.js","sha256-qDZqTcrIrjAgAOYoiJQ2InfPMdsLQnqvQDupkXiAfLM="],
+  ["play/tidewater_web.wasm","sha256-YV2vftYZh4otwYJmRolIzIXWJyY0WG2bhOLwbxJAULM="],
+  ["play/typography.css","sha256-NOePXP2YURJFmeZsAQ+lWVhzVPw4BoAljdAKTXMF9cg="]
 ];
+// END GENERATED SHELL
 
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(VERSION)
-      .then(cache => cache.addAll(SHELL))
-      .then(() => self.skipWaiting()),
-  );
+const SCOPE = new URL(self.registration.scope);
+const canonical = path => new URL(path, SCOPE).href;
+const CACHE_PREFIX = 'wc2web-release:' + SCOPE.pathname + ':';
+const CACHE_NAME = CACHE_PREFIX + BUILD;
+const READY = canonical('__wc2_shell_ready__');
+const PINS = canonical('__wc2_shell_pins__');
+const PACKAGE_META = 'wc2web-package-meta:' + SCOPE.pathname;
+const PACKAGE_KEY = canonical('__wc2_package__');
+const DATA_PREFIX = 'wc2web-data:' + SCOPE.pathname + ':';
+const ROOT = new URL('index.html', SCOPE).pathname;
+const PLAY = new URL('play/index.html', SCOPE).pathname;
+const playDocument = path => path === PLAY || path === SCOPE.pathname + 'play/' ||
+  path === SCOPE.pathname + 'play';
+const missingPackage = () => new Response('Import the local Warcraft II game package first.', {status: 404});
+const validBuild = value => typeof value === 'string' && /^[a-f0-9]{16}$/.test(value);
+
+async function marker(cacheName, url) {
+  const response = await caches.match(url, {cacheName});
+  return response ? response.json().catch(() => null) : null;
+}
+
+let packagePromise;
+function localPackage() {
+  return packagePromise ??= marker(PACKAGE_META, PACKAGE_KEY).then(value =>
+    value?.cacheName?.startsWith(DATA_PREFIX) ? value : null,
+  ).catch(() => null);
+}
+
+async function packageReady() {
+  // A navigation rechecks the marker in case the importer was interrupted or a
+  // browser evicted storage since this worker last served a resource.
+  packagePromise = null;
+  const value = await localPackage();
+  return value?.fingerprint === PACKAGE_FINGERPRINT &&
+    Boolean(await caches.match(canonical('play/game/War2Dat.mpq'), {cacheName: value.cacheName}));
+}
+
+async function sourceCache(build) {
+  return validBuild(build) && (await marker(CACHE_PREFIX + build, READY))?.build === build;
+}
+
+let pinsPromise;
+let pinWrites = Promise.resolve();
+function versionPins() {
+  return pinsPromise ??= marker(CACHE_NAME, PINS).then(value => value ?? {
+    previous: BUILD, clients: {},
+  });
+}
+function writePins(pins) {
+  const json = JSON.stringify(pins);
+  const work = pinWrites.then(async () => (await caches.open(CACHE_NAME)).put(PINS, new Response(json)));
+  pinWrites = work.catch(() => {});
+  return work;
+}
+
+async function matchesIntegrity(response, expected) {
+  if (!response?.ok || response.type === 'opaque') return false;
+  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+  return expected === 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest)));
+}
+
+async function installShell() {
+  if (!validBuild(BUILD) || FILES.length === 0) throw Error('Warcraft II shell not built');
+  const names = await caches.keys();
+  const previous = [];
+  for (const key of names) {
+    if (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) {
+      const data = await marker(key, READY);
+      if (data?.files) previous.push({name: key, files: new Map(data.files)});
+    }
+  }
+  const cache = await caches.open(CACHE_NAME);
+  const alreadyReady = (await marker(CACHE_NAME, READY))?.build === BUILD;
+  try {
+    for (let offset = 0; offset < FILES.length; offset += 6) {
+      // Wait for every writer before cleaning up a failed batch.
+      const results = await Promise.allSettled(FILES.slice(offset, offset + 6).map(async ([path, integrity]) => {
+        const url = canonical(path);
+        for (const item of previous) {
+          if (item.files.get(path) !== integrity) continue;
+          const cached = await caches.match(url, {cacheName: item.name});
+          if (await matchesIntegrity(cached, integrity)) {
+            await cache.put(url, cached);
+            return;
+          }
+        }
+        // Request/SRI verifies the shell, including the pinned WASM, before it
+        // can replace an already working installation.
+        const request = new URL(url);
+        request.searchParams.set('__wc2_build', BUILD);
+        const response = await fetch(request, {cache: 'reload', integrity});
+        if (!response.ok || response.type === 'opaque') throw Error('Cannot cache ' + path);
+        await cache.put(url, response);
+      }));
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed) throw failed.reason;
+    }
+    await cache.put(READY, new Response(JSON.stringify({build: BUILD, files: FILES})));
+  } catch (error) {
+    if (!alreadyReady) await caches.delete(CACHE_NAME);
+    throw error;
+  }
+  // An old onboarding-only worker has no release marker and no running games.
+  if (!self.registration.active || previous.length === 0) await self.skipWaiting();
+}
+self.addEventListener('install', event => event.waitUntil(installShell()));
+
+function menuState(client) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    function finish(value) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(value);
+    }
+    const timeout = setTimeout(() => finish(null), 1500);
+    channel.port1.onmessage = event => finish(event.data);
+    try { client.postMessage({type: 'WC2_CHECK_MENU'}, [channel.port2]); }
+    catch { finish(null); }
+  });
+}
+
+async function controlledWindows() {
+  return (await self.clients.matchAll({type: 'window', includeUncontrolled: true}))
+    .filter(client => {
+      const url = new URL(client.url);
+      return url.origin === SCOPE.origin && url.pathname.startsWith(SCOPE.pathname);
+    });
+}
+
+async function stageActivation(requester, current) {
+  const url = new URL(requester?.url || SCOPE);
+  if (!requester?.id || url.origin !== SCOPE.origin || !playDocument(url.pathname) ||
+      !await sourceCache(current)) return false;
+  const collect = async () => {
+    const games = (await controlledWindows()).filter(client => playDocument(new URL(client.url).pathname));
+    const states = await Promise.all(games.map(menuState));
+    if (!games.some(client => client.id === requester.id) ||
+        states.some(state => !state?.ready || !validBuild(state.build))) return null;
+    const pins = Object.fromEntries(games.map((client, index) => [client.id, states[index].build]));
+    for (const build of new Set(Object.values(pins))) if (!await sourceCache(build)) return null;
+    return pins;
+  };
+  if (!await collect()) return false;
+  const clients = await collect();
+  if (!clients) return false;
+  // Keep preceding code for any tab opened just before claiming the new
+  // worker. Each navigation thereafter is served and pinned to BUILD.
+  await writePins({previous: current, clients});
+  await self.skipWaiting();
+  return true;
+}
+
+let activation;
+self.addEventListener('message', event => {
+  if (event.data?.type === 'WC2_SHELL_INFO') {
+    const ready = (async () => {
+      const pins = await versionPins();
+      event.ports[0]?.postMessage({
+        build: BUILD, game: true, protocol: 1,
+        clientBuild: pins.clients[event.source?.id] || pins.previous || BUILD,
+      });
+    })();
+    event.waitUntil(ready);
+  } else if (event.data?.type === 'WC2_PACKAGE_CHANGED') {
+    packagePromise = null;
+    event.ports[0]?.postMessage(true);
+  } else if (event.data?.type === 'WC2_APPLY_UPDATE' && event.ports[0]) {
+    activation ??= stageActivation(event.source, event.data.current)
+      .catch(() => false).finally(() => { activation = undefined; });
+    event.waitUntil(activation.then(result => event.ports[0].postMessage(result)));
+  }
 });
 
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys()
-      .then(keys => Promise.all(keys
-        .filter(key => key.startsWith('wc2web-shell-') && key !== VERSION)
-        .map(key => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
-});
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  const pins = await versionPins();
+  const preserve = new Set([BUILD, pins.previous, ...Object.values(pins.clients)]);
+  for (const key of await caches.keys()) {
+    if (key.startsWith(CACHE_PREFIX) && !preserve.has(key.slice(CACHE_PREFIX.length))) {
+      await caches.delete(key);
+    } else if (/^wc2web-shell-0\.2\.\d+-r2-\d+$/.test(key)) {
+      // Retire the old onboarding shell, never any imported game data.
+      await caches.delete(key);
+    }
+  }
+  await self.clients.claim();
+})()));
+
+async function mediaRange(response, range) {
+  const body = await response.blob();
+  const size = body.size;
+  const headers = new Headers(response.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Content-Range', 'bytes */' + size);
+  const reject = () => {
+    headers.set('Content-Length', '0');
+    return new Response(null, {status: 416, headers});
+  };
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  if (!match || (!match[1] && !match[2])) return reject();
+  const first = match[1] ? Number(match[1]) : null;
+  const last = match[2] ? Number(match[2]) : null;
+  if ((first !== null && !Number.isSafeInteger(first)) ||
+      (last !== null && !Number.isSafeInteger(last))) return reject();
+  const start = first ?? Math.max(size - last, 0);
+  const end = first !== null && last !== null ? Math.min(last, size - 1) : size - 1;
+  if (start > end) return reject();
+  headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
+  headers.set('Content-Length', String(end - start + 1));
+  return new Response(body.slice(start, end + 1, body.type), {status: 206, headers});
+}
+
+async function localAsset(url, request) {
+  const data = await localPackage();
+  if (!data) return missingPackage();
+  const response = await caches.match(url, {cacheName: data.cacheName});
+  if (!response) return missingPackage();
+  const range = request.headers.get('Range');
+  return range ? mediaRange(response, range) : response;
+}
+
+async function serve(event, url) {
+  const path = url.pathname;
+  const name = path.slice(SCOPE.pathname.length);
+  const request = event.request;
+  if (name !== 'play/scenarios/data.js' && /^play\/(?:art|game|scenarios)\//.test(name)) {
+    return localAsset(url.href, request);
+  }
+  // Pin HTML and its subsequent module imports to one verified build, even
+  // while a new worker claims a tab that already has the old game's DOM.
+  const pins = await versionPins();
+  if (request.mode === 'navigate' && (path === ROOT || path === SCOPE.pathname || playDocument(path))) {
+    const game = playDocument(path);
+    if (game && !await packageReady()) return Response.redirect(canonical('?manage=1#add-files'));
+    if (game && path === SCOPE.pathname + 'play') return Response.redirect(canonical('play/index.html'));
+    if (event.resultingClientId && pins.previous !== BUILD) {
+      pins.clients[event.resultingClientId] = BUILD;
+      await writePins(pins);
+    }
+    return await caches.match(canonical(game ? 'play/index.html' : 'index.html'), {cacheName: CACHE_NAME}) ||
+      new Response('The offline shell is incomplete.', {status: 503});
+  }
+  const build = event.clientId ? pins.clients[event.clientId] || pins.previous || BUILD : BUILD;
+  const cached = await caches.match(url.href, {cacheName: CACHE_PREFIX + build});
+  if (cached) return cached;
+  if (name.startsWith('play/')) return new Response('This file is not in the installed shell.', {status: 404});
+  return fetch(request);
+}
 
 self.addEventListener('fetch', event => {
-  const request = event.request;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then(response => {
-          if (response.ok) {
-            const copy = response.clone();
-            caches.open(VERSION).then(cache => cache.put('./index.html', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('./index.html')),
-    );
-    return;
-  }
-
-  event.respondWith(caches.match(request).then(hit => hit || fetch(request)));
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== SCOPE.origin ||
+      !url.pathname.startsWith(SCOPE.pathname)) return;
+  url.search = '';
+  event.respondWith(serve(event, url));
 });
