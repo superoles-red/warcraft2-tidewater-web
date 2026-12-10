@@ -27,8 +27,8 @@ and camera on the same installation.
 ## Share a build
 
 Use **Settings → Share build** to share the official installation link. Choose
-**Prepare ZIP**, then **Share ZIP** to open the system share menu. The recipient imports it into the
-installed shell. Campaign progress continues to use **Files → Export Save**.
+**Prepare ZIP**, then **Share ZIP** on iPhone or **Save ZIP to Downloads**
+on Android. The recipient imports it into the installed shell. Campaign progress continues to use **Files → Export Save**.
 
 The existing archive is **1.0**. Keep its verified profile in
 `game-package-versions.json` alongside later profiles. Before releasing a new

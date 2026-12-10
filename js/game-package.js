@@ -73,7 +73,7 @@ export async function exportGameZip(options) {
   const profile = (await packageProfiles()).find(profile => profile.fingerprint === marker.fingerprint);
   const cache = await caches.open(marker.cacheName);
   const files = profile.files.map(({path, bytes}) => cachedZipEntry(cache, new URL('play/' + path, scope), path, bytes));
-  return writeGameZip('Warcraft II Tidewater - ' + profile.release + '.zip', files, {...options, useDisk: true});
+  return writeGameZip('Warcraft II Tidewater - ' + profile.release + '.zip', files, {useDisk: true, ...options});
 }
 
 export function shareGameBuild(language) {
