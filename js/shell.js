@@ -20,6 +20,7 @@ const state = {
   route: 'install',
   offline: 'checking',
   prompt: null,
+  installRequested: false,
   standalone: false,
   package: null,
   importing: false,
@@ -60,7 +61,7 @@ function detectPlatform() {
   const ua = navigator.userAgent || '';
   if (/iPhone|iPad|iPod/i.test(ua)) return 'ios';
   if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return 'ios';
-  if (/Android/i.test(ua)) return 'android';
+  if (navigator.userAgentData?.platform === 'Android' || /Android/i.test(ua)) return 'android';
   return 'desktop';
 }
 
@@ -208,7 +209,7 @@ function renderPlatform() {
   if (!screen) return;
   const groups = ['platform-ios', 'platform-android', 'platform-desktop', 'platform-installed'];
   groups.forEach(id => { const node = byId(id); if (node) node.hidden = true; });
-  if (isStandalone()) {
+  if (isStandalone() || state.installRequested) {
     const installed = byId('platform-installed');
     if (installed) installed.hidden = false;
   } else {
@@ -216,12 +217,18 @@ function renderPlatform() {
     const block = byId('platform-' + platform);
     if (block) block.hidden = false;
   }
-  const iosButton = byId('install-button');
+  const androidButton = byId('install-button');
   const desktopButton = byId('install-button-desktop');
-  if (iosButton) iosButton.hidden = !state.prompt;
+  if (androidButton) androidButton.hidden = !state.prompt;
   if (desktopButton) desktopButton.hidden = !state.prompt;
   const settingsInstall = byId('settings-install');
   if (settingsInstall) settingsInstall.hidden = isStandalone();
+}
+
+function showInstalledInstructions() {
+  state.prompt = null;
+  state.installRequested = true;
+  renderPlatform();
 }
 
 async function promptInstall() {
@@ -231,16 +238,9 @@ async function promptInstall() {
   renderPlatform();
   try {
     await prompt.prompt();
-    const choice = await prompt.userChoice;
-    if (choice && choice.outcome === 'accepted') {
-      setStandalone(true);
-      navigate('home');
-    }
-  } catch (error) {
-    renderPlatform();
-  } finally {
-    state.prompt = null;
-    renderPlatform();
+    if ((await prompt.userChoice).outcome === 'accepted') showInstalledInstructions();
+  } catch {
+    // The browser's install menu remains available.
   }
 }
 
@@ -250,15 +250,10 @@ function wireInstall() {
     state.prompt = event;
     renderPlatform();
   });
-  window.addEventListener('appinstalled', () => {
-    state.prompt = null;
-    setStandalone(true);
-    renderPlatform();
-    navigate('home');
-  });
-  const iosButton = byId('install-button');
+  window.addEventListener('appinstalled', showInstalledInstructions);
+  const androidButton = byId('install-button');
   const desktopButton = byId('install-button-desktop');
-  if (iosButton) iosButton.addEventListener('click', promptInstall);
+  if (androidButton) androidButton.addEventListener('click', promptInstall);
   if (desktopButton) desktopButton.addEventListener('click', promptInstall);
   byId('share-build-action').addEventListener('click', () => shareGameBuild(state.lang));
   const settingsInstall = byId('settings-install');

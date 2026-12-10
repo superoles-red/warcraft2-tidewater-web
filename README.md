@@ -24,6 +24,12 @@ local file picker. **Export Save** and **Import Save** transfer campaign progres
 and the selected mission. The **Continue** slot preserves the current battle
 and camera on the same installation.
 
+## Install on Android
+
+Open the app page in Chrome. Use **Install app** on the page or choose
+**Install and create shortcut → Install** in the Chrome menu. Open Warcraft II
+from its own icon, then import the game ZIP.
+
 ## Share a build
 
 Use **Settings → Share build** to share the official installation link. Choose
