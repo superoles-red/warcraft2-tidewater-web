@@ -36,7 +36,7 @@ const russian = {
   'Language':'Язык', 'Yes':'Да', 'No':'Нет',
   'Story':'История', 'Introduction':'Вступление', 'Credits':'Об авторах', 'Demo':'Демо',
   'Media unavailable':'Не удалось открыть этот экран.',
-  'Language unavailable':'Язык недоступен', 'Files':'Файлы', 'About the game':'Об игре', 'Update':'Обновить',
+  'Language unavailable':'Язык недоступен', 'Files':'Файлы', 'Share build':'Поделиться сборкой', 'About the game':'Об игре', 'Update':'Обновить',
   'An unofficial browser adaptation of Warcraft II: Battle.net Edition on the Tidewater engine. The controls, camera and menus are adapted for phones.':
     'Неофициальная браузерная адаптация Warcraft II: Battle.net Edition на движке Tidewater. Управление, камера и меню адаптированы для телефонов.',
   'Import your game ZIP once to play offline. The package provides the campaigns, graphics, compact audio and video, and the Russian translation.':

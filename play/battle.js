@@ -1,3 +1,4 @@
+import {shareGameBuild} from '../js/game-package.js';
 import {createTidewater} from './engine.js';
 import {createMapRenderer, readImage, readJson, eraDirectory} from './map-renderer.js';
 import {createCampaignUi} from './campaign-ui.js';
@@ -909,6 +910,7 @@ async function start() {
         stop: () => { front.close(); playMission(); },
       });
     },
+    shareBuild: () => shareGameBuild(currentLanguage()),
     async files(back, progress) {
       const {openFiles} = await import('./files-ui.js');
       openFiles({confirm:showModal, dismiss:closeModal, back, progress, translate:t, campaigns});

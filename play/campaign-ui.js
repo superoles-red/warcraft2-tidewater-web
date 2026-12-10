@@ -199,6 +199,7 @@ export function createCampaignUi(root, campaigns, actions) {
       control('Language', languages),
       control('Story', () => actions.story({show, control, back:settings})),
       control('Files', () => actions.files(settings, progressAccess)),
+      control('Share build', actions.shareBuild, {tone:'positive'}),
       control('About the game', about),
     ], home);
   }

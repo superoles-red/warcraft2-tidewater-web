@@ -1,4 +1,4 @@
-import {importGamePackage, readGamePackage} from './game-package.js';
+import {importGamePackage, readGamePackage, shareGameBuild} from './game-package.js';
 
 const VERSION = '1.0.0';
 const LANG_KEY = 'wc2web.lang';
@@ -260,6 +260,7 @@ function wireInstall() {
   const desktopButton = byId('install-button-desktop');
   if (iosButton) iosButton.addEventListener('click', promptInstall);
   if (desktopButton) desktopButton.addEventListener('click', promptInstall);
+  byId('share-build-action').addEventListener('click', () => shareGameBuild(state.lang));
   const settingsInstall = byId('settings-install');
   if (settingsInstall) settingsInstall.addEventListener('click', () => navigate('install'));
   const query = window.matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)');

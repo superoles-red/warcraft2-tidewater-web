@@ -11,12 +11,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_PROFILE = 'game-package-profile.json'
+PACKAGE_VERSIONS = 'game-package-versions.json'
 START = '// BEGIN GENERATED SHELL'
 END = '// END GENERATED SHELL'
 RUNTIME = 'play/tidewater_web.wasm'
 PILOT_WASM_SHA256 = '615daf7ed619878a2dc18266468948cc85d6272634586d9b84e2f06f124050b3'
 ROOT_FILES = {
-    'index.html', 'manifest.webmanifest', PACKAGE_PROFILE,
+    'index.html', 'manifest.webmanifest', PACKAGE_PROFILE, PACKAGE_VERSIONS,
 }
 COMPANION_FILES = {'.nojekyll', 'LICENSE', 'LICENSE-TIDEWATER.txt', 'THIRD_PARTY_NOTICES.md'}
 PUBLIC_GROUPS = {
@@ -31,6 +32,11 @@ PUBLIC_GROUPS = {
 
 def collected_files():
     paths = set(ROOT_FILES)
+    for spec in package_versions().values():
+        name = spec['path']
+        if not re.fullmatch(r'game-package-profile(?:-[a-z0-9-]+)?\.json', name):
+            raise ValueError('Invalid package profile path: ' + name)
+        paths.add(name)
     for root, pattern in PUBLIC_GROUPS.items():
         for file in (ROOT / root).rglob('*'):
             name = file.relative_to(ROOT).as_posix()
@@ -52,18 +58,31 @@ def encode(value):
     return json.dumps(value, separators=(',', ':'), ensure_ascii=True)
 
 
+def package_versions():
+    return json.loads((ROOT / PACKAGE_VERSIONS).read_bytes())
+
+
 def fingerprint_shell():
     files = {name: (ROOT / name).read_bytes() for name in sorted(collected_files())}
     for needed in ('play/index.html', 'play/offline.js', 'play/scenarios/data.js', RUNTIME):
         if needed not in files:
             raise ValueError('Public shell is missing ' + needed)
-    profile = json.loads(files[PACKAGE_PROFILE])
-    private_paths = {'play/' + item['path'] for item in profile['files']}
-    if any(name in private_paths for name in files):
+    versions = package_versions()
+    if (versions.get('1.0') != {'path': PACKAGE_PROFILE,
+                                'fingerprint': '24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73'}
+            or sha256(files[PACKAGE_PROFILE]) != 'f6bb20161292b78ba7103440c8273e95ea62efbdd42331011ee743463f5319b4'):
+        raise ValueError('The 1.0 package profile must remain supported')
+    private_paths = set()
+    fingerprints = []
+    for spec in versions.values():
+        profile = json.loads(files[spec['path']])
+        fingerprint = spec['fingerprint']
+        if profile['fingerprint'] != fingerprint or not re.fullmatch(r'[a-f0-9]{64}', fingerprint):
+            raise ValueError('Invalid game-package fingerprint')
+        fingerprints.append(fingerprint)
+        private_paths.update('play/' + item['path'] for item in profile['files'])
+    if private_paths.intersection(files):
         raise ValueError('A local game file cannot be published')
-    package_fingerprint = profile['fingerprint']
-    if not re.fullmatch(r'[a-f0-9]{64}', package_fingerprint):
-        raise ValueError('Invalid game-package fingerprint')
     engine_hash = sha256(files[RUNTIME])
     if engine_hash != PILOT_WASM_SHA256:
         raise ValueError('WASM differs from the reviewed pilot: ' + engine_hash)
@@ -73,12 +92,12 @@ def fingerprint_shell():
     ]
     before, tail = (ROOT / 'sw.js').read_text(encoding='utf-8').split(START, 1)
     _, after = tail.split(END, 1)
-    build = sha256((before + after + encode(manifest) + package_fingerprint).encode('utf-8'))[:16]
+    build = sha256((before + after + encode(manifest) + encode(fingerprints)).encode('utf-8'))[:16]
     entries = ',\n'.join('  ' + encode(item) for item in manifest)
     worker = (
         before + START + '\n'
         f"const BUILD = '{build}';\n"
-        f"const PACKAGE_FINGERPRINT = '{package_fingerprint}';\n"
+        f"const PACKAGE_FINGERPRINTS = {encode(fingerprints)};\n"
         f"const FILES = [\n{entries}\n];\n"
         + END + after
     )

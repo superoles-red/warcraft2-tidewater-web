@@ -24,6 +24,7 @@
   "files.checking": "Checking and installing the ZIP…",
   "settings.title": "Settings",
   "settings.language": "Language",
+  "settings.shareBuild": "Share build",
   "settings.installBtn": "Install app",
   "settings.about": "About",
   "settings.version": "Version",

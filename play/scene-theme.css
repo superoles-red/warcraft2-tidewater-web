@@ -62,3 +62,5 @@
     background-color: #26231f;
   }
 }
+
+.share-build { --share-build-background: #211a13; --share-build-accent: #edc57f; }

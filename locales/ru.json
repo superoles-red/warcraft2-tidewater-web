@@ -24,6 +24,7 @@
   "files.checking": "Проверяем и устанавливаем ZIP…",
   "settings.title": "Настройки",
   "settings.language": "Язык",
+  "settings.shareBuild": "Поделиться сборкой",
   "settings.installBtn": "Установить приложение",
   "settings.about": "Об игре",
   "settings.version": "Версия",

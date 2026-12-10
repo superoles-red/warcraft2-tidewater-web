@@ -1,38 +1,42 @@
 // BEGIN GENERATED SHELL
-const BUILD = '5ede35d3c45e2efb';
-const PACKAGE_FINGERPRINT = '24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73';
+const BUILD = '507ba021c8994315';
+const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
   ["assets/icon-warcraft-512.png","sha256-kghaPfFk2V1c9cj2j+LEAXefOmbyhRWyPq27k10PlBU="],
   ["assets/icon-warcraft-maskable-512.png","sha256-4NuNkUhV586/Zp0toeG8GvAy/Knitqh0WmbIyD/Hfgo="],
-  ["css/shell.css","sha256-dZC8QLBDSYB8nPl6C8Uj3HVjTivvL7ru06Le/I8fgz4="],
+  ["css/share-build.css","sha256-PF2HljxPeejjyzBTHWtPrhSOQO5HdKMWS4REndeW2JI="],
+  ["css/shell.css","sha256-FjdqXZQXO4KXHmNl/Ju4bq22TzCKPzE19sMSpxrKxIE="],
   ["game-package-profile.json","sha256-9rsgFhKSt4unEDRAyCc+lepi773UIzEBHudDRj9TGbQ="],
-  ["index.html","sha256-JnTGpqIdq5qUmadFIOwaHrJ2X6rDFdbDZhOq3kYTb/M="],
-  ["js/game-package.js","sha256-RTqj8VhCGbf5sskh5oXsCEa4rw3K28109eSstEbSgCk="],
+  ["game-package-versions.json","sha256-gqAXxofuJii5f+0cTQ1vN4tEahQK1AZiVCZJhCzlUzU="],
+  ["index.html","sha256-//elJUlxfZEbkmhYB+fhCnBHL87MKOFxEiN+xZWY3Y4="],
+  ["js/game-package.js","sha256-BHJVhqcmrk5u1OnTO05cm2QpHVp7S4t6CsExgrnunp8="],
+  ["js/game-zip.mjs","sha256-0Ns8bavKs24kmtVIrKb0f8qHXYb4luFVfT9Hn+6d1HA="],
   ["js/intake.js","sha256-k4KMNE1Dpq6U3/pqI6u8wH8mAdTmkjNCy45vzL5X1tU="],
-  ["js/shell.js","sha256-lTvTCnIe4CtcKSj9ggHm8qe+E/9gelSIXKkEds56/ow="],
-  ["locales/en.json","sha256-uMutZEvecS+R0amCbIRXe+2+tKAv7WnkyJNBkCaPhXU="],
-  ["locales/ru.json","sha256-n4TKU64wU+2F3DBbGFyEuPxQtHwNSHbQ0ULWOcDcA0U="],
+  ["js/share-build.mjs","sha256-B67yYPEEYIxV5KXmMafYq4fJb63jJRnVGbGlhEITEhU="],
+  ["js/shell.js","sha256-Dot+ryAp2ZQfpK1hqtkL9CNfO7aiAxQ7i3HcljkdKKs="],
+  ["locales/en.json","sha256-LwD+C38Nb+0kHNInyCVI7XcG5lw31E5UTk2zHq8ehRU="],
+  ["locales/ru.json","sha256-wjYqlvOHTa0/DpCM1rdNSjLUmhqTm3pQnDWZXj9Gisg="],
   ["manifest.webmanifest","sha256-JkGxMdFFB7kaDqswepi9ZoQjv/9htS/ukFzIVHDBi0c="],
   ["play/act-interlude.css","sha256-57ccZKSgV356Lb0I5E+/iZfyqZIpKqqYCQUwquMSmXM="],
   ["play/act-interlude.js","sha256-KBKhsEkirrSd5842V7KrERu5KIlnAaXWyccAEyxMs58="],
   ["play/battle.css","sha256-a6Ko3AslJPk27p+dlPN1jL5Qw9ue/bXay6wv0+/SjLA="],
-  ["play/battle.js","sha256-AGYNrrPz7uNR9V7OeB0el+p6q6GEWzBf3qyXCxy383A="],
-  ["play/campaign-ui.js","sha256-HCStn/Wv5YHc6Td6tyEwatwn98eisB2LYVYh49HsYhk="],
+  ["play/battle.js","sha256-/x8STHPWCCorYB/6bq6rvYBvPxBXApb9x8uYX6GKZmQ="],
+  ["play/campaign-ui.js","sha256-uIc0/HkJtZZViStwgg3/3E0nMghHk/5Q8IJPBnQKNYc="],
   ["play/checkpoint-store.js","sha256-vg4eC2V8k8Pkzvux87Tos8DTHd6uxFybudeBhMhFyCQ="],
   ["play/command-descriptions.js","sha256-w/PTFh19y2hhYq2YqO2fw8XCzGEL4sw4d6uDe/bJ5R8="],
   ["play/engine.js","sha256-/QPc9WzoBSEFIusKxRBBlu8HfGlRNmRzNg7pgl0teWU="],
   ["play/files-ui.js","sha256-ZpfOYs7QY3C9VN9j+zdpR4uzj+yp5qhd2EwVlI40lrs="],
   ["play/finale-ui.css","sha256-jMK7rTHY2Wx18LLX1PsKcwBTHznXQQx9i6PvXiM50f0="],
   ["play/finale-ui.js","sha256-jezi8W3PpntZ+jN/j08CX1/FWSmrzpxP2rHMEe2vwqY="],
-  ["play/index.html","sha256-v6wo0N4rVhNXwpTBovF3sjYFPqqRxHh2pUbXCvl2fD0="],
+  ["play/index.html","sha256-OBx9VU5F6Q2Vb2/k78X0emuUZps57qdIpGeKVaYq7WA="],
   ["play/lib/dune-controls.js","sha256-SnA5fAcZZayrZ4VkVvJikBBHJL0q7CXfCCUGAS5lbyE="],
   ["play/lib/independent-camera-pilot.js","sha256-KZBtzt5k7Az48fbwjVpsuJmPpBaN9w4CtDq7s8e+Lrs="],
   ["play/lib/legacy-files.js","sha256-iYbR1z1zY0FLsNccNCnyckPSdeIZqMKlWckVJeDO6yw="],
   ["play/lib/legacy-session.js","sha256-XUNm/T8jsE0vF8WHy2j/XTP5P5M2NybSqyqZ/TPzuB8="],
   ["play/lib/presentation.js","sha256-ZJ7WnRTM8xSENYX99LXcjgzX0DF/AKcsJfGRRTaw+sQ="],
   ["play/lib/smooth-camera.js","sha256-U+nJ7iJ6RYDC9p2jfEnR+xE6Tzc0DqtCcD9MKN32qzE="],
-  ["play/localization.js","sha256-+3HEnn5zXq9r9kyDZ5f0ZrsrnTHVQ5A93IJCHdVjeic="],
+  ["play/localization.js","sha256-I2MdD2M9B5vdgNJ3J1dsvXnNCZINkQI6l9pobBuqKhg="],
   ["play/map-renderer.js","sha256-b6P1GKdxHmky9Jt0BQL2Rk+gMGF1VXNO9njqZpE1zdg="],
   ["play/music-fade.js","sha256-aoHWVGFY+5DM4eEQsBgColOO9532ZEa4052o5d0vBdQ="],
   ["play/music-loop.js","sha256-WQwTXS5w490dsK5Nh2heyoEfocXFSRmJUj/BiPDYNEs="],
@@ -42,7 +46,7 @@ const FILES = [
   ["play/results-ui.css","sha256-whrb03tkf1t8LQGGWTknK6XgJmDYXg/3KVqqnEr7zu4="],
   ["play/results-ui.js","sha256-+6tAwX1K6/F2wvBWStS33caeTZro66+beCBGF2FW1Y0="],
   ["play/scenarios/data.js","sha256-qiRHzR7T+5/u/DOoWLK5O9AxARVjPpS/Q3n03oViH5k="],
-  ["play/scene-theme.css","sha256-Z5r+o2YUu7ieLTKr0Bqd5K8IHWyZ/Truco+QWqGztt8="],
+  ["play/scene-theme.css","sha256-HlHrK8Q+xw18w3jYNsgfPuhtkfq3skh+FaQ0RbNw+NE="],
   ["play/story-ui.css","sha256-gOeYNPhOnKBhrxpFZf84yJha+x21LiC9yRt0vnFkvp8="],
   ["play/story-ui.js","sha256-qDZqTcrIrjAgAOYoiJQ2InfPMdsLQnqvQDupkXiAfLM="],
   ["play/tidewater_web.wasm","sha256-YV2vftYZh4otwYJmRolIzIXWJyY0WG2bhOLwbxJAULM="],
@@ -74,7 +78,7 @@ async function marker(cacheName, url) {
 let packagePromise;
 function localPackage() {
   return packagePromise ??= marker(PACKAGE_META, PACKAGE_KEY).then(value =>
-    value?.cacheName?.startsWith(DATA_PREFIX) ? value : null,
+    value?.cacheName?.startsWith(DATA_PREFIX) && PACKAGE_FINGERPRINTS.includes(value.fingerprint) ? value : null,
   ).catch(() => null);
 }
 
@@ -83,7 +87,7 @@ async function packageReady() {
   // browser evicted storage since this worker last served a resource.
   packagePromise = null;
   const value = await localPackage();
-  return value?.fingerprint === PACKAGE_FINGERPRINT &&
+  return !!value &&
     Boolean(await caches.match(canonical('play/game/War2Dat.mpq'), {cacheName: value.cacheName}));
 }
 

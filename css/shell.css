@@ -381,3 +381,5 @@ h2 { font-size: 17px; line-height: 1.25; }
   .home-icon { width: 64px; height: 64px; }
   .button.huge { min-height: 56px; }
 }
+
+.share-build { --share-build-background: #211a13; --share-build-accent: #edc57f; }

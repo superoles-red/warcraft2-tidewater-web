@@ -24,6 +24,17 @@ local file picker. **Export Save** and **Import Save** transfer campaign progres
 and the selected mission. The **Continue** slot preserves the current battle
 and camera on the same installation.
 
+## Share a build
+
+Use **Settings → Share build** to share the official installation link and
+save or send the ZIP of the installed game. The recipient imports it into the
+installed shell. Campaign progress continues to use **Files → Export Save**.
+
+The existing archive is **1.0**. Keep its verified profile in
+`game-package-versions.json` alongside later profiles. Before releasing a new
+shell, verify a fresh import of 1.0 and an update with 1.0 already installed.
+Import an exported ZIP on a second installation and run it offline.
+
 ## Development
 
 ```sh

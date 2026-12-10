@@ -1,7 +1,10 @@
+import {openShareBuild} from './share-build.mjs';
+import {cachedZipEntry, writeGameZip} from './game-zip.mjs';
+
 // The ZIP is validated and stored once. The service worker reads its files
 // directly on later launches; game assets never fall back to the network.
 const scope = new URL('../', import.meta.url);
-const profileUrl = new URL('game-package-profile.json', scope);
+const versionsUrl = new URL('game-package-versions.json', scope);
 const metadataName = 'wc2web-package-meta:' + scope.pathname;
 const metadataKey = new URL('__wc2_package__', scope).href;
 const dataPrefix = 'wc2web-data:' + scope.pathname + ':';
@@ -20,19 +23,21 @@ function packageError(code) {
   return Object.assign(new Error(code), {code});
 }
 
-async function packageProfile() {
-  profileRequest ??= fetch(profileUrl)
+async function packageProfiles() {
+  profileRequest ??= fetch(versionsUrl)
     .then(response => {
       if (!response.ok) throw packageError('profileUnavailable');
       return response.json();
     })
-    .then(profile => {
+    .then(versions => Promise.all(Object.entries(versions).map(async ([release, spec]) => {
+      const response = await fetch(new URL(spec.path, scope));
+      if (!response.ok) throw packageError('profileUnavailable');
+      const profile = await response.json();
       if (profile?.version !== version || !Array.isArray(profile.files) ||
-          !profile.files.length || !/^[a-f0-9]{64}$/.test(profile.fingerprint)) {
-        throw packageError('profileUnavailable');
-      }
-      return profile;
-    })
+          !profile.files.length || !/^[a-f0-9]{64}$/.test(profile.fingerprint) ||
+          profile.fingerprint !== spec.fingerprint) throw packageError('profileUnavailable');
+      return {...profile, release};
+    })))
     .catch(() => {
       profileRequest = undefined;
       throw packageError('profileUnavailable');
@@ -57,9 +62,25 @@ async function readInstalledMarker() {
 
 export async function readGamePackage() {
   const marker = await readInstalledMarker();
-  if (!marker || marker.fingerprint !== (await packageProfile()).fingerprint) return null;
+  if (!marker || !(await packageProfiles()).some(profile => profile.fingerprint === marker.fingerprint)) return null;
   const core = await caches.match(new URL('play/game/War2Dat.mpq', scope), {cacheName: marker.cacheName});
   return core ? marker : null;
+}
+
+export async function exportGameZip(options) {
+  const marker = await readGamePackage();
+  if (!marker) return null;
+  const profile = (await packageProfiles()).find(profile => profile.fingerprint === marker.fingerprint);
+  const cache = await caches.open(marker.cacheName);
+  const files = profile.files.map(({path, bytes}) => cachedZipEntry(cache, new URL('play/' + path, scope), path, bytes));
+  return writeGameZip('Warcraft II Tidewater - ' + profile.release + '.zip', files, {...options, useDisk: true});
+}
+
+export function shareGameBuild(language) {
+  openShareBuild({
+    game: 'Warcraft II Tidewater', url: 'https://superoles-red.github.io/warcraft2-tidewater-web/',
+    language, exportZip: exportGameZip,
+  });
 }
 
 async function viewOf(file, start, length) {
@@ -151,9 +172,7 @@ async function storeEntry(file, cache, entry) {
   }));
 }
 
-async function publishPackage(file, onProgress) {
-  if (!(file instanceof Blob)) throw packageError('invalidArchive');
-  const profile = await packageProfile();
+async function publishCandidate(file, profile, onProgress) {
   const entries = await readDirectory(file, profile);
   const previous = await readInstalledMarker();
   const cacheName = dataPrefix + crypto.randomUUID();
@@ -186,6 +205,20 @@ async function publishPackage(file, onProgress) {
   const acknowledged = await notifyPackageChanged();
   if (previous && acknowledged) await caches.delete(previous.cacheName).catch(() => {});
   return marker;
+}
+
+async function publishPackage(file, onProgress) {
+  if (!(file instanceof Blob)) throw packageError('invalidArchive');
+  let failure = packageError('invalidArchive');
+  for (const profile of await packageProfiles()) {
+    try {
+      return await publishCandidate(file, profile, onProgress);
+    } catch (error) {
+      if (error.code !== 'invalidArchive' && error.code !== 'invalidContent') throw error;
+      if (error.code === 'invalidContent') failure = error;
+    }
+  }
+  throw failure;
 }
 
 function notifyPackageChanged() {
