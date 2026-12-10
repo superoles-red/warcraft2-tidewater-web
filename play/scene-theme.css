@@ -64,3 +64,9 @@
 }
 
 .share-build { --share-build-background: #211a13; --share-build-accent: #edc57f; }
+.war-button.share-build-action {
+  --theme-button-top: #755524;
+  --theme-button-bottom: #493417;
+  border-color: #d9b16f;
+  color: #ffe1a6;
+}
