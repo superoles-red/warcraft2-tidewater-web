@@ -1,5 +1,5 @@
 // BEGIN GENERATED SHELL
-const BUILD = '5eca67417a30e644';
+const BUILD = '0fbb0f7d47836886';
 const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
@@ -13,7 +13,7 @@ const FILES = [
   ["js/game-package.js","sha256-BHJVhqcmrk5u1OnTO05cm2QpHVp7S4t6CsExgrnunp8="],
   ["js/game-zip.mjs","sha256-7rPThK9CTNmFm84nD1g7S8oBkq1XeZfv4vNYYC/bFGE="],
   ["js/intake.js","sha256-k4KMNE1Dpq6U3/pqI6u8wH8mAdTmkjNCy45vzL5X1tU="],
-  ["js/share-build.mjs","sha256-mTFHE4fi2JGS5fgbp8GXRbn9WHhnorlS4KlXFP5klP8="],
+  ["js/share-build.mjs","sha256-tQ653tf+CWS5we8xa8VPuykPjLi0kqzEGXSx8FX7iHc="],
   ["js/shell.js","sha256-Dot+ryAp2ZQfpK1hqtkL9CNfO7aiAxQ7i3HcljkdKKs="],
   ["locales/en.json","sha256-LwD+C38Nb+0kHNInyCVI7XcG5lw31E5UTk2zHq8ehRU="],
   ["locales/ru.json","sha256-wjYqlvOHTa0/DpCM1rdNSjLUmhqTm3pQnDWZXj9Gisg="],
