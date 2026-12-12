@@ -1701,7 +1701,6 @@ async function start() {
       litOrder = undefined;
       commands.replaceChildren();
       const used = new Set();
-      let rows = 1;
       actions.forEach((command, index) => {
         const el = document.createElement('button');
         el.type = 'button';
@@ -1721,7 +1720,6 @@ async function start() {
         if (command.action != null) el.dataset.action = command.action;
         el.dataset.order = command.action ? command.op + ':' + command.action : command.op;
         if (!cancel) {
-          rows = Math.max(rows, 1 + Math.floor(slot / 3));
           el.style.gridColumn = slot % 3 + 1;
           el.style.gridRow = 3 - Math.floor(slot / 3);
         }
@@ -1731,9 +1729,6 @@ async function start() {
       });
       commands.hidden = Boolean(placement);
       byId('placement').hidden = !placement;
-      const area = byId('command-area');
-      area.classList.toggle('placing', Boolean(placement));
-      area.style.setProperty('--command-rows', rows);
     }
     const primary = world.units.find(unit => unit.id === world.selection[0] && unit.owner === world.player);
     const activeOrder = orderCommands[primary?.order] ?? '';

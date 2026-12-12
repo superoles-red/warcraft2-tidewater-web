@@ -38,9 +38,9 @@
   --back-size: clamp(56px, 17.5vmin, 68px);
   --mini: clamp(94px, 34vw, 156px);
   --hud-ink: #fff1cd;
-  --hud-shade: #100f0ee8;
+  --hud-shade: rgb(16 15 14 / 54%);
   --hud-edge: #c5a366a8;
-  --hud-text: 0 1px 2px #000, 0 1px 1px #000;
+  --hud-text: 0 1px 1px #000, 0 0 3px #000, 0 1px 3px #000;
 }
 
 html[lang="ru"] { font-family: 'Warcraft HUD', 'Warcraft HUD Russian', Georgia, serif; }
@@ -221,35 +221,44 @@ button:focus-visible,
   inset: 0 -6px;
   z-index: -1;
   border-block: 1px solid var(--hud-edge);
-  background: linear-gradient(#30291eca, #100f0ebf);
+  background: linear-gradient(rgb(40 33 23 / 44%), var(--hud-shade));
   box-shadow: inset 0 1px #fff1, 0 2px 3px #0006;
 }
 .resource { display: flex; flex: none; gap: calc(4px * var(--resource-scale, 1)); align-items: center; white-space: nowrap; }
 .resource canvas { width: var(--resource-icon); height: var(--resource-icon); }
 
-#minimap {
+/* The taller of the portrait stack and minimap sets the start of the hint. */
+#hud-info {
   position: absolute;
   top: calc(var(--hud-top) + var(--menu-height) + 5px);
+  left: var(--safe-x);
   right: var(--safe-right);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--mini);
+  align-items: start;
+  gap: 10px 12px;
+  pointer-events: none;
+}
+#minimap {
+  grid-column: -2;
+  grid-row: 1;
+  pointer-events: auto;
   width: var(--mini);
   aspect-ratio: 1;
   border: 1px solid #fff;
   box-shadow: 0 0 0 2px #17100dc9, 0 0 0 3px var(--hud-edge), 0 3px 8px #0008;
-  background: #08060180;
+  background: #08060140;
 }
 
 #selection {
-  position: absolute;
-  top: calc(var(--hud-top) + var(--menu-height) + 5px);
-  left: var(--safe-x);
-  width: min(57vw, 232px, 100% - var(--safe-x) - var(--safe-right) - var(--mini) - 12px);
+  width: min(57vw, 232px, 100%);
   font-size: clamp(13px, 3.6vw, 16px);
   text-shadow: var(--hud-text);
   pointer-events: none;
 }
 #selection:has(.one-selected) {
   padding: 6px;
-  background: linear-gradient(105deg, var(--hud-shade), #16130ed9);
+  background: linear-gradient(105deg, var(--hud-shade), rgb(22 19 14 / 43%));
   border-left: 2px solid var(--hud-edge);
   box-shadow: inset 0 1px #ffebbf2b, inset 0 -1px #b49b654d, 0 2px 4px #0005;
 }
@@ -335,7 +344,11 @@ button:focus-visible,
 .progress-track::before { content: ''; position: absolute; z-index: -1; inset: 0; width: var(--progress); background: #4a852ba8; }
 
 #command-area {
-  position: absolute;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+#commands, #placement {
+  position: fixed;
   bottom: var(--hud-bottom);
   left: var(--safe-x);
   right: var(--safe-right);
@@ -360,14 +373,12 @@ button:focus-visible,
 .command.unavailable canvas { filter: grayscale(1) brightness(.75); }
 .command.cancel { position: absolute; bottom: 0; right: 0; }
 #command-detail {
-  position: absolute;
-  bottom: calc(var(--command-rows, 3) * (var(--command-height) + 3px) + 5px);
-  left: 50%;
-  transform: translateX(-50%);
+  display: block;
+  margin-inline: auto;
   width: max-content;
   max-width: min(100%, 440px);
   padding: 7px 12px;
-  background: linear-gradient(#251e14f0, #0f0d0aee);
+  background: linear-gradient(var(--hud-shade), rgb(15 13 10 / 60%));
   border-block: 1px solid var(--hud-edge);
   box-shadow: 0 2px 6px #0008;
   color: #ffda88;
@@ -404,7 +415,6 @@ button:focus-visible,
 .resource-cost canvas { width: auto; height: 1.06em; flex: none; }
 #placement { display: flex; justify-content: space-between; align-items: end; }
 #placement .war-button { min-width: 94px; }
-#command-area.placing #command-detail { bottom: 50px; }
 
 #loading {
   position: absolute;
@@ -936,16 +946,15 @@ button:focus-visible,
     --command: clamp(44px, 12.8vh, 52px);
     --mini: clamp(96px, 32vh, 135px);
   }
-  #selection { width: min(200px, 100% - var(--safe-x) - var(--safe-right) - var(--mini) - 12px); }
+  #selection { max-width: 200px; }
   .portraits { --command: clamp(39px, 12vh, 52px); --command-height: calc(var(--command) * .86); }
 }
 @media (orientation: landscape) and (min-width: 640px) {
   #hud-top { left: 0; right: 0; }
-  #minimap { top: var(--hud-top); }
+  #hud-info { top: var(--hud-top); --hint-offset: calc(var(--menu-height) + 6px); }
   #menu-button {
     margin-inline-end: calc(var(--safe-right) + var(--mini) + 8px);
   }
-  #selection { top: var(--hud-top); width: var(--selection-width); }
   #resources {
     --resource-right: calc(var(--safe-right) + var(--mini) + var(--menu-height) + 16px);
     --resource-width: calc(100vw - var(--resource-right) - var(--safe-x));
@@ -956,20 +965,19 @@ button:focus-visible,
     margin-inline: auto;
   }
 }
-@media (orientation: landscape) and (min-width: 520px) {
-  #command-detail, #command-area.placing #command-detail {
-    bottom: 0;
-    left: calc(3 * var(--command) + 16px);
-    right: calc(var(--command) + 10px);
-    max-width: min(440px, 100% - 4 * var(--command) - 26px);
-    transform: none;
-    margin-inline: auto;
+@media (orientation: landscape) {
+  #hud-info {
+    grid-template-columns: var(--selection-width, min(32vw, 200px)) minmax(0, 1fr) var(--mini);
   }
-  #command-area.placing #command-detail {
-    left: 112px;
-    right: 112px;
-    max-width: min(440px, 100% - 224px);
+  #command-area {
+    grid-area: 1 / 2;
+    margin-top: var(--hint-offset, 0px);
   }
+}
+@media (orientation: landscape) and (max-width: 519px) {
+  #hud-info { column-gap: 8px; }
+  #command-detail { padding: 5px 6px; overflow-wrap: anywhere; }
+  #selection .stats { grid-template-columns: 1fr; }
 }
 @media (orientation: landscape) {
   #modal { --modal-action-height: 40px; }

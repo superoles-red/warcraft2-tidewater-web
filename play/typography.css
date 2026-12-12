@@ -66,6 +66,9 @@
 #command-detail { font-size: clamp(15px, 4.15vmin, 20px); }
 
 #command-detail { font-weight: 700; line-height: 1.15; }
+@media (orientation: landscape) and (max-width: 519px) {
+  #command-detail { font-size: 14px; }
+}
 
 .result-prompt h1,
 .result-player-name,

@@ -34,14 +34,16 @@
       <div id="resources"></div>
       <button id="menu-button" class="war-button" type="button" aria-label="Menu"></button>
     </header>
-    <aside id="selection" aria-label="Selected units" hidden></aside>
-    <canvas id="minimap" aria-label="Minimap" hidden></canvas>
-    <div id="command-area" hidden>
-      <output id="command-detail" hidden></output>
-      <div id="commands" aria-label="Commands"></div>
-      <div id="placement" hidden>
-        <button id="place-button" class="war-button positive" type="button" disabled>Place</button>
-        <button id="cancel-placement" class="war-button negative" type="button">Cancel</button>
+    <div id="hud-info">
+      <aside id="selection" aria-label="Selected units" hidden></aside>
+      <canvas id="minimap" aria-label="Minimap" hidden></canvas>
+      <div id="command-area" hidden>
+        <output id="command-detail" hidden></output>
+        <div id="commands" aria-label="Commands"></div>
+        <div id="placement" hidden>
+          <button id="place-button" class="war-button positive" type="button" disabled>Place</button>
+          <button id="cancel-placement" class="war-button negative" type="button">Cancel</button>
+        </div>
       </div>
     </div>
     <div id="loading" role="status">

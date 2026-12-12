@@ -1,5 +1,5 @@
 // BEGIN GENERATED SHELL
-const BUILD = '09e89b819e5379f7';
+const BUILD = '0d241d2285e79904';
 const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
@@ -20,8 +20,8 @@ const FILES = [
   ["manifest.webmanifest","sha256-JkGxMdFFB7kaDqswepi9ZoQjv/9htS/ukFzIVHDBi0c="],
   ["play/act-interlude.css","sha256-57ccZKSgV356Lb0I5E+/iZfyqZIpKqqYCQUwquMSmXM="],
   ["play/act-interlude.js","sha256-KBKhsEkirrSd5842V7KrERu5KIlnAaXWyccAEyxMs58="],
-  ["play/battle.css","sha256-WBnhSYrzvFJPYVJ3vYWB8MjpTHI1ENHIuZ7O9/ni74M="],
-  ["play/battle.js","sha256-K4/sLVxflRXMga3BLAjWpK3a2ZYDYFU5651HNIEsHsM="],
+  ["play/battle.css","sha256-gni/5YO21fsS+EnVHC5ABSq4b1N8hGdnMxKmhyv9n1I="],
+  ["play/battle.js","sha256-gohSDd1/FyLphGxPozcHDaD14yympHl6kjb7Ipk4L3U="],
   ["play/campaign-ui.js","sha256-CKbuZj1SnEyO7V6xI/f95ivgPV2za1Aa2j2+SE2+e5U="],
   ["play/campaign.css","sha256-bR4jLWdYWHK+KGgWCWmqCs85PZU9iqumzlCx0I0Kqd8="],
   ["play/checkpoint-store.js","sha256-vg4eC2V8k8Pkzvux87Tos8DTHd6uxFybudeBhMhFyCQ="],
@@ -31,7 +31,7 @@ const FILES = [
   ["play/files-ui.js","sha256-ZpfOYs7QY3C9VN9j+zdpR4uzj+yp5qhd2EwVlI40lrs="],
   ["play/finale-ui.css","sha256-jMK7rTHY2Wx18LLX1PsKcwBTHznXQQx9i6PvXiM50f0="],
   ["play/finale-ui.js","sha256-jezi8W3PpntZ+jN/j08CX1/FWSmrzpxP2rHMEe2vwqY="],
-  ["play/index.html","sha256-mmAIX/gPJtLAnSEtcgJWoYPK8oGXjmnRMYBL0eLEYKU="],
+  ["play/index.html","sha256-7KzkH+yuq/rM1hS+wtXX5Bu7gjRRPht11gV0TXloPE8="],
   ["play/lib/dune-controls.js","sha256-SnA5fAcZZayrZ4VkVvJikBBHJL0q7CXfCCUGAS5lbyE="],
   ["play/lib/independent-camera-pilot.js","sha256-7BO6Mmnqq5knhhNKU83JkriFHu9EgrnaOzJFBrx3//8="],
   ["play/lib/legacy-files.js","sha256-iYbR1z1zY0FLsNccNCnyckPSdeIZqMKlWckVJeDO6yw="],
@@ -52,7 +52,7 @@ const FILES = [
   ["play/story-ui.css","sha256-gOeYNPhOnKBhrxpFZf84yJha+x21LiC9yRt0vnFkvp8="],
   ["play/story-ui.js","sha256-qDZqTcrIrjAgAOYoiJQ2InfPMdsLQnqvQDupkXiAfLM="],
   ["play/tidewater_web.wasm","sha256-YV2vftYZh4otwYJmRolIzIXWJyY0WG2bhOLwbxJAULM="],
-  ["play/typography.css","sha256-NOePXP2YURJFmeZsAQ+lWVhzVPw4BoAljdAKTXMF9cg="]
+  ["play/typography.css","sha256-vtXRT0RoDivuPytLRNJEswZoukSmFpJg6Fr147s9cDg="]
 ];
 // END GENERATED SHELL
 
