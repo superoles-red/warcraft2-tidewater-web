@@ -84,42 +84,67 @@ export function createCampaignUi(root, campaigns, actions) {
       ...(actions.fast ? [control('Custom Scenario', () => actions.fast(home, show, control, progressAccess))] : []),
       control('Settings', settings),
     ];
-    controls[0]?.classList.add('recent');
+    const current = resume ? missionLabel(resume).title : progress.lastQuick?.title;
+    if (current) {
+      const subtitle = node('span', current, 'resume-title');
+      subtitle.id = 'resume-title';
+      controls[0].append(subtitle);
+      controls[0].setAttribute('aria-label', t('Continue'));
+      controls[0].setAttribute('aria-describedby', subtitle.id);
+    }
     show('main', '', controls);
     window.dispatchEvent(new Event('tidewater:home'));
   }
 
   function chooseCampaign() {
-    const content = [];
-    const recent = progress.recent ?? findMission(progress.last)?.campaign ?? ordered[0]?.id;
+    const recent = progress.recent ?? findMission(progress.last)?.campaign;
+    const sections = new Map();
     for (const campaign of ordered) {
-      if (!campaign.race || campaign.id === 'orc' || campaign.id === 'xorc') {
-        const label = episodes[campaign.id];
-        if (!content.some(element => element.dataset.episode === label)) {
-          const heading = node('h2', t(label));
-          heading.dataset.episode = label;
-          content.push(heading);
-        }
+      const label = episodes[campaign.id];
+      if (!sections.has(label)) {
+        const section = node('section', null, 'episode');
+        section.append(node('h2', t(label)));
+        sections.set(label, section);
       }
       const option = control(names[campaign.id], () => chapters(campaign), {campaign: campaign.id});
+      const count = campaign.missions.filter(mission => progress.completed.includes(mission.id)).length;
+      const total = campaign.missions.length;
+      const caption = count ? t('{count} of {total} completed').replace('{count}', count)
+        : t('{total} missions');
+      const status = node('span', caption.replace('{total}', total), 'campaign-status');
+      status.id = 'status-' + campaign.id;
+      option.setAttribute('aria-label', t(names[campaign.id]));
+      option.setAttribute('aria-describedby', status.id);
+      option.append(status);
       if (recent === campaign.id) option.classList.add('recent');
-      content.push(option);
+      sections.get(label).append(option);
     }
-    show('campaigns', 'Campaign', content, home);
+    show('campaigns', 'Campaign', [...sections.values()], home);
   }
 
   function chapters(campaign) {
     const list = node('div', null, 'mission-list');
+    list.dataset.faction = campaign.race ? 'orc' : 'human';
     for (const [index, mission] of campaign.missions.entries()) {
       const playable = index === 0 || progress.completed.includes(campaign.missions[index - 1].id) ||
         progress.completed.includes(mission.id);
       const item = control(missionLabel(mission).title, () => confirm({...mission, campaign: campaign.id}), {
         raw: true, id: mission.id, disabled: !playable,
       });
+      if (mission.id === progress.last) item.setAttribute('aria-current', 'step');
+      if (progress.completed.includes(mission.id)) {
+        const check = node('span', null, 'language-check');
+        check.setAttribute('role', 'img');
+        check.setAttribute('aria-label', t('Completed'));
+        item.append(check);
+        item.classList.add('completed');
+      }
       list.append(item);
     }
     const title = `${t(campaign.race ? 'Orcs' : 'Humans')} - ${t(episodes[campaign.id])}`;
     show('missions', title, [list], chooseCampaign);
+    const current = list.querySelector('[aria-current="step"]');
+    if (current && !current.disabled) current.scrollIntoView({block:'nearest'});
   }
 
   function confirm(mission, resume = false) {

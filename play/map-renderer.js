@@ -1,3 +1,5 @@
+import {createChunkCache} from './chunk-cache.js';
+
 export async function readJson(path) {
   const response = await fetch(path);
   if (!response.ok) throw new Error(`Can't load ${path}`);
@@ -87,7 +89,7 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
   const chunkSize = chunkTiles * tile;
   const chunkColumns = Math.ceil(mapWidth / chunkTiles);
   const chunkRows = Math.ceil(mapHeight / chunkTiles);
-  const chunks = new Map();
+  const chunks = createChunkCache(chunkColumns, prepareChunk);
   const mapColour = key => 'rgb(' + atlas.mapColours[key].join(',') + ')';
   const ownSelection = mapColour('ownSelection');
   const otherSelection = mapColour('otherSelection');
@@ -105,10 +107,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
   let miniPainted;
   let paintRevision = 0;
   let miniRevision = 0;
-  let miniUnits = '';
   let fogArrays = [];
   let mapEffects = [];
-  let effectKey = '';
 
   function loadPage(id) {
     if (!spritePages.has(id)) {
@@ -234,28 +234,23 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
 
   function refreshTile(index, terrain, vision) {
     const x = index % mapWidth, y = Math.floor(index / mapWidth);
-    const c = chunks.get(Math.floor(y / chunkTiles) * chunkColumns + Math.floor(x / chunkTiles));
+    const c = chunks.get(Math.floor(x / chunkTiles), Math.floor(y / chunkTiles));
     if (c) paintTile(c, index, x % chunkTiles * tile, y % chunkTiles * tile, terrain, vision);
     paintMiniTile(index);
   }
 
-  function chunk(cx, cy) {
-    const key = cy * chunkColumns + cx;
-    let result = chunks.get(key);
-    if (result) chunks.delete(key);
-    else {
-      const w = Math.min(chunkTiles, mapWidth - cx * chunkTiles);
-      const h = Math.min(chunkTiles, mapHeight - cy * chunkTiles);
-      result = {terrain: surface(w * tile, h * tile), fog: surface(w * tile, h * tile)};
-      for (let j = 0; j < h; ++j) {
-        for (let i = 0; i < w; ++i) {
-          const index = (cy * chunkTiles + j) * mapWidth + cx * chunkTiles + i;
-          paintTile(result, index, i * tile, j * tile, true, true);
-        }
+  function prepareChunk(cx, cy, spare) {
+    const w = Math.min(chunkTiles, mapWidth - cx * chunkTiles);
+    const h = Math.min(chunkTiles, mapHeight - cy * chunkTiles);
+    const reusable = spare && spare.terrain.canvas.width === w * tile && spare.terrain.canvas.height === h * tile;
+    const result = reusable ? spare : {terrain: surface(w * tile, h * tile), fog: surface(w * tile, h * tile)};
+    if (reusable) result.terrain.ctx.clearRect(0, 0, w * tile, h * tile);
+    for (let j = 0; j < h; ++j) {
+      for (let i = 0; i < w; ++i) {
+        const index = (cy * chunkTiles + j) * mapWidth + cx * chunkTiles + i;
+        paintTile(result, index, i * tile, j * tile, true, true);
       }
     }
-    chunks.set(key, result);
-    while (chunks.size > 27) chunks.delete(chunks.keys().next().value);
     return result;
   }
 
@@ -289,11 +284,24 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
   }
 
   function updateMapEffects(state) {
-    mapEffects = state.effects ?? [];
-    const key = mapEffects.map(effect => [effect.kind, effect.x, effect.y, effect.frame, effect.mirrored].join(':')).join(';');
-    if (key === effectKey) return;
-    effectKey = key;
+    const next = state.effects ?? [];
+    if (next.length === mapEffects.length && next.every((effect, i) => {
+      const prev = mapEffects[i];
+      return prev.kind === effect.kind && prev.x === effect.x && prev.y === effect.y &&
+        prev.frame === effect.frame && prev.mirrored === effect.mirrored;
+    })) return;
+    mapEffects = next;
     ++paintRevision;
+  }
+
+  function sameMarkers(previous, next) {
+    return previous === next || (previous.length === next.length && next.every((unit, index) => {
+      const old = previous[index];
+      if (old.minimap === false || unit.minimap === false) return old.minimap === unit.minimap;
+      return (old.tileX ?? old.x / tile) === (unit.tileX ?? unit.x / tile) &&
+        (old.tileY ?? old.y / tile) === (unit.tileY ?? unit.y / tile) &&
+        old.width === unit.width && old.height === unit.height && old.owner === unit.owner;
+    }));
   }
 
   function drawMapEffects(view, groundMarkers) {
@@ -327,6 +335,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     const terrainChanged = applyTerrain(state);
     const visionChanged = updateFog(state);
     const remembered = state.rememberedBuildings ?? noBuildings;
+    if (!unitOrder || terrainChanged || visionChanged || world.player !== state.player ||
+        !sameMarkers(world.units, state.units) || !sameMarkers(rememberedBuildings, remembered)) ++miniRevision;
     if (!sameUnits(rememberedBuildings, remembered)) ++paintRevision;
     rememberedBuildings = remembered;
     if (!unitOrder || !sameUnits(world.units, state.units) ||
@@ -335,14 +345,6 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
       unitOrder = [...state.units].sort((a, b) => Number(b.building) - Number(a.building) || a.y - b.y);
     }
     world = state;
-    const points = state.units.filter(unit => unit.minimap !== false)
-      .map(unit => [unit.tileX, unit.tileY, unit.width, unit.height, unit.owner]).join(';') + '/' +
-      rememberedBuildings.filter(unit => unit.minimap !== false)
-        .map(unit => [unit.x, unit.y, unit.width, unit.height, unit.owner]).join(';');
-    if (points !== miniUnits || terrainChanged || visionChanged) {
-      miniUnits = points;
-      ++miniRevision;
-    }
     return paintRevision !== previousRevision || miniRevision !== previousMini;
   }
 
@@ -392,8 +394,11 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
 
   function drawMinimap(view) {
     const mapScale = minimapSize;
-    const id = [miniRevision, view.visibleGlobal.x.toFixed(2), view.visibleGlobal.y.toFixed(2),
-      view.width, view.height].join(':');
+    const x = Math.round(view.visibleGlobal.x * mapScale / width);
+    const y = Math.round(view.visibleGlobal.y * mapScale / height);
+    const w = Math.round(view.width * mapScale / width);
+    const h = Math.round(view.height * mapScale / height);
+    const id = [miniRevision, x, y, w, h].join(':');
     if (id === miniPainted) return;
     miniPainted = id;
     if (minimap.width !== mapScale || minimap.height !== mapScale) minimap.width = minimap.height = mapScale;
@@ -412,11 +417,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
         );
       }
     }
-    const x = view.visibleGlobal.x * mapScale / width;
-    const y = view.visibleGlobal.y * mapScale / height;
     miniContext.strokeStyle = '#fff7df';
-    miniContext.strokeRect(Math.round(x) + .5, Math.round(y) + .5,
-      Math.round(view.width * mapScale / width) - 1, Math.round(view.height * mapScale / height) - 1);
+    miniContext.strokeRect(x + .5, y + .5, w - 1, h - 1);
   }
 
   function draw(view, rect, placement, selectBox, placing) {
@@ -449,15 +451,10 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
           const dx = deviceX(x0), dy = deviceY(y0);
           ctx.drawImage(image, dx, dy, deviceX(x0 + image.width) - dx, deviceY(y0 + image.height) - dy);
         };
-        const visibleChunks = [];
+        const visibleChunks = chunks.visible(Math.floor(x / chunkSize), Math.floor(y / chunkSize),
+          Math.min(chunkColumns, Math.ceil(right / chunkSize)), Math.min(chunkRows, Math.ceil(bottom / chunkSize)));
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        for (let cy = Math.floor(y / chunkSize); cy < Math.min(chunkRows, Math.ceil(bottom / chunkSize)); ++cy) {
-          for (let cx = Math.floor(x / chunkSize); cx < Math.min(chunkColumns, Math.ceil(right / chunkSize)); ++cx) {
-            const c = chunk(cx, cy), px = cx * chunkSize, py = cy * chunkSize;
-            chunkAt(c.terrain.canvas, px, py);
-            visibleChunks.push([c.fog.canvas, px, py]);
-          }
-        }
+        for (const {x, y, pair} of visibleChunks) chunkAt(pair.terrain.canvas, x * chunkSize, y * chunkSize);
         ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
         const selected = new Set(world.selection);
         const onScreen = unit => unit.x + unit.width >= left - 64 && unit.x <= right + 64 &&
@@ -494,7 +491,7 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
         }
         drawMapEffects(view, false);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        for (const [fog, px, py] of visibleChunks) chunkAt(fog, px, py);
+        for (const {x, y, pair} of visibleChunks) chunkAt(pair.fog.canvas, x * chunkSize, y * chunkSize);
         const line = Math.max(1, Math.round(ratio));
         const x0 = deviceX(x), y0 = deviceY(y);
         const x1 = deviceX(x + w), y1 = deviceY(y + h);

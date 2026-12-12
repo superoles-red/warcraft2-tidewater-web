@@ -34,9 +34,13 @@
   --hud-bottom: max(12px, calc(env(safe-area-inset-bottom) + 5px));
   --command: clamp(52px, 15.7vw, 74px);
   --command-height: calc(var(--command) * .86);
-  --menu-height: clamp(44px, 11.5vw, 54px);
+  --menu-height: clamp(44px, 11.5vmin, 54px);
   --back-size: clamp(56px, 17.5vmin, 68px);
   --mini: clamp(94px, 34vw, 156px);
+  --hud-ink: #fff1cd;
+  --hud-shade: #100f0ee8;
+  --hud-edge: #c5a366a8;
+  --hud-text: 0 1px 2px #000, 0 1px 1px #000;
 }
 
 html[lang="ru"] { font-family: 'Warcraft HUD', 'Warcraft HUD Russian', Georgia, serif; }
@@ -183,7 +187,7 @@ button:focus-visible,
   margin-inline-start: auto;
   padding: 0;
   z-index: 1;
-  background: linear-gradient(hsl(var(--theme-hue) 41% 30% / .325), hsl(var(--theme-hue) 49% 16% / .325));
+  background: linear-gradient(hsl(var(--theme-hue) 41% 30% / .85), hsl(var(--theme-hue) 49% 16% / .9));
 }
 #menu-button::before { opacity: .09; }
 #menu-button::after {
@@ -200,14 +204,25 @@ button:focus-visible,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: clamp(6px, 1.8vmin, 16px);
-  min-height: var(--menu-height);
+  gap: clamp(4px, 1.4vmin, 14px);
+  min-height: calc(var(--menu-height) - 6px);
   min-width: 0;
   flex: 1;
-  margin-inline-end: 8px;
-  color: var(--paper);
+  position: relative;
+  isolation: isolate;
+  margin-inline: 6px;
+  color: var(--hud-ink);
   font-variant-numeric: tabular-nums;
-  text-shadow: 1px 2px #000, -1px -1px #000;
+  text-shadow: var(--hud-text);
+}
+#resources::before {
+  content: '';
+  position: absolute;
+  inset: 0 -6px;
+  z-index: -1;
+  border-block: 1px solid var(--hud-edge);
+  background: linear-gradient(#30291eca, #100f0ebf);
+  box-shadow: inset 0 1px #fff1, 0 2px 3px #0006;
 }
 .resource { display: flex; flex: none; gap: calc(4px * var(--resource-scale, 1)); align-items: center; white-space: nowrap; }
 .resource canvas { width: var(--resource-icon); height: var(--resource-icon); }
@@ -218,38 +233,69 @@ button:focus-visible,
   right: var(--safe-right);
   width: var(--mini);
   aspect-ratio: 1;
-  border: 1px solid #e8dcc3;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 2px #17100dc9, 0 0 0 3px var(--hud-edge), 0 3px 8px #0008;
   background: #08060180;
 }
 
 #selection {
   position: absolute;
-  top: calc(var(--hud-top) + var(--menu-height) + 10px);
+  top: calc(var(--hud-top) + var(--menu-height) + 5px);
   left: var(--safe-x);
-  width: min(45vw, 220px);
+  width: min(57vw, 232px, 100% - var(--safe-x) - var(--safe-right) - var(--mini) - 12px);
   font-size: clamp(13px, 3.6vw, 16px);
-  text-shadow: 1px 2px #000, -1px -1px #000;
+  text-shadow: var(--hud-text);
   pointer-events: none;
 }
-.portraits { display: grid; grid-template-columns: repeat(3, var(--command)); gap: 3px; }
-.passenger-portraits { margin-top: 4px; grid-auto-rows: var(--command-height); }
+#selection:has(.one-selected) {
+  padding: 6px;
+  background: linear-gradient(105deg, var(--hud-shade), #16130ed9);
+  border-left: 2px solid var(--hud-edge);
+  box-shadow: inset 0 1px #ffebbf2b, inset 0 -1px #b49b654d, 0 2px 4px #0005;
+}
+.portraits { display: grid; grid-template-columns: repeat(3, minmax(0, var(--command))); gap: 3px; }
+.passenger-portraits { margin-top: 4px; }
 .one-selected { display: flex; align-items: center; gap: 7px; }
-.unit-name { font-weight: 700; min-width: 0; }
-.unit-level { display: block; font-weight: 600; }
+.unit-name { font-weight: 700; min-width: 0; line-height: 1.07; color: var(--hud-ink); overflow-wrap: anywhere; }
+.unit-level, .unit-hp { display: block; font-size: .9em; margin-top: 2px; }
+.unit-level { color: var(--paper); font-weight: 600; }
+.unit-hp { font-variant-numeric: lining-nums tabular-nums; color: #fff; }
 .portrait, .command {
   padding: 2px;
   overflow: hidden;
   border: 1px solid var(--rim);
   border-radius: 2px;
   background: #211b15;
-  box-shadow: inset 0 0 0 1px #100d0c, 0 1px 2px #0806049c;
+  box-shadow: inset 1px 1px #edd39480, inset -1px -1px #100d0c, 0 0 0 1px #0c0905ad, 0 2px 3px #0806049c;
 }
-.portrait { width: var(--command); pointer-events: auto; }
-.portrait canvas, .command canvas { width: 100%; height: 100%; object-fit: contain; }
-.portrait canvas { aspect-ratio: 1.2; }
-.health { width: 100%; height: 3px; background: #16110d; }
-.health span { display: block; height: 100%; background: #4e8d24; }
-.stats { padding: 5px 0 0 10px; line-height: 1.26; }
+.portrait {
+  width: var(--command);
+  height: calc(var(--command-height) + 3px);
+  flex: none;
+  max-width: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 4px;
+  pointer-events: auto;
+}
+.portrait canvas, .command canvas { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.health { width: 100%; height: 4px; background: #16110d; }
+.health span { display: block; height: 100%; background: #77be40; box-shadow: inset 0 1px #ffffff54; }
+.health [data-health="low"] { background: #e5ae30; }
+.health [data-health="critical"] { background: #e84c2d; }
+.stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 8px;
+  padding-top: 5px;
+  margin-top: 5px;
+  border-top: 1px solid #c5a36652;
+  color: #e3cca4;
+  font-size: .92em;
+  line-height: 1.15;
+}
+.stats b { color: #fff9ea; white-space: nowrap; }
+.stats > div { min-width: 0; }
+.stats > :only-child, .production-progress { grid-column: 1 / -1; }
 .mana-row { display: flex; align-items: center; gap: .45em; margin-top: 3px; }
 .mana-value {
   position: relative;
@@ -281,6 +327,10 @@ button:focus-visible,
   flex: 1 1 auto;
   max-width: 144px;
   line-height: 1.3;
+  text-align: center;
+  background: #080705a8;
+  border: 1px solid #b99d6580;
+  color: var(--hud-ink);
 }
 .progress-track::before { content: ''; position: absolute; z-index: -1; inset: 0; width: var(--progress); background: #4a852ba8; }
 
@@ -304,18 +354,26 @@ button:focus-visible,
   height: var(--command-height);
   pointer-events: auto;
 }
-.command.current-order { border-color: #44ed26; }
-.command.armed { outline: 1px solid #c7ff81; }
+.command.current-order { border-color: #81dc54; box-shadow: inset 0 0 0 1px #4a9632, 0 0 0 1px #12220b; }
+.command.armed { border-color: #ffe5a3; box-shadow: inset 0 0 0 2px #e5ae46, 0 0 0 1px #ffdd86, 0 0 8px #ffbe4780; }
+.command:active, .portrait:active { filter: brightness(1.2); }
 .command.unavailable canvas { filter: grayscale(1) brightness(.75); }
 .command.cancel { position: absolute; bottom: 0; right: 0; }
 #command-detail {
   position: absolute;
-  bottom: calc(3 * var(--command-height) + 12px);
-  width: 100%;
-  color: var(--paper);
+  bottom: calc(var(--command-rows, 3) * (var(--command-height) + 3px) + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(100%, 440px);
+  padding: 7px 12px;
+  background: linear-gradient(#251e14f0, #0f0d0aee);
+  border-block: 1px solid var(--hud-edge);
+  box-shadow: 0 2px 6px #0008;
+  color: #ffda88;
   text-align: center;
   font-size: clamp(14px, 4vw, 19px);
-  text-shadow: 1px 2px #000, -1px -1px #000;
+  text-shadow: var(--hud-text);
 }
 .resource-costs {
   display: inline-flex;
@@ -624,7 +682,6 @@ button:focus-visible,
     max-width: max(108px, calc(100vw - 2 * (max(var(--safe-x), var(--safe-right)) + 83px)));
   }
 }
-#front[data-screen="main"] .front-content .war-button { min-height: clamp(56px, 10.5vh, 86px); }
 .mission-list, .briefing-text {
   min-height: 0;
   max-height: 55vh;
@@ -861,16 +918,28 @@ button:focus-visible,
 }
 .scenario-details img { width: clamp(52px,19vw,110px); aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; }
 .scenario-details p { margin: 5px 0 0; }
-#minimap { border-color: #fff; }
-
 @media (orientation: landscape) {
   :root {
     --command: clamp(46px, 14vh, 68px);
     --hud-top: calc(var(--safe-top) + 7px);
     --mini: clamp(110px, min(38vh, 24vw), 176px);
-    --selection-width: min(245px, 32vw);
+    --selection-width: min(232px, 32vw, max(187px, 51vh));
     --safe-bottom: max(13px, calc(env(safe-area-inset-bottom) + 10px));
   }
+}
+
+/* On narrow windows use the full top row for resources. Otherwise four
+   counters can shrink to a few pixels between the portrait and minimap. */
+@media (orientation: landscape) and (max-width: 639px) {
+  :root {
+    --hud-top: var(--safe-top);
+    --command: clamp(44px, 12.8vh, 52px);
+    --mini: clamp(96px, 32vh, 135px);
+  }
+  #selection { width: min(200px, 100% - var(--safe-x) - var(--safe-right) - var(--mini) - 12px); }
+  .portraits { --command: clamp(39px, 12vh, 52px); --command-height: calc(var(--command) * .86); }
+}
+@media (orientation: landscape) and (min-width: 640px) {
   #hud-top { left: 0; right: 0; }
   #minimap { top: var(--hud-top); }
   #menu-button {
@@ -881,10 +950,28 @@ button:focus-visible,
     --resource-right: calc(var(--safe-right) + var(--mini) + var(--menu-height) + 16px);
     --resource-width: calc(100vw - var(--resource-right) - var(--safe-x));
     position: absolute;
-    left: calc(var(--safe-x) + var(--selection-width) + 12px);
+    left: calc(var(--safe-x) + var(--selection-width) + 10px);
     right: var(--resource-right);
-    margin-inline-end: 0;
+    max-width: 560px;
+    margin-inline: auto;
   }
+}
+@media (orientation: landscape) and (min-width: 520px) {
+  #command-detail, #command-area.placing #command-detail {
+    bottom: 0;
+    left: calc(3 * var(--command) + 16px);
+    right: calc(var(--command) + 10px);
+    max-width: min(440px, 100% - 4 * var(--command) - 26px);
+    transform: none;
+    margin-inline: auto;
+  }
+  #command-area.placing #command-detail {
+    left: 112px;
+    right: 112px;
+    max-width: min(440px, 100% - 224px);
+  }
+}
+@media (orientation: landscape) {
   #modal { --modal-action-height: 40px; }
   #modal-panel { padding-block: 12px; }
   #modal[data-layout="battle-settings"] #modal-panel { padding-block: 8px; }
@@ -896,7 +983,6 @@ button:focus-visible,
   .front-panel { width: min(420px, 66%); }
   .front-content .war-button { min-height: clamp(36px, 10.8vh, 52px); }
   #front[data-screen="scenarios"] .front-content { --scenario-filter-height: clamp(36px, 10.8vh, 52px); }
-  #front[data-screen="main"] .front-content .war-button { min-height: clamp(45px, 13vh, 60px); }
   .mission-list { max-height: 47vh; }
   #front[data-screen="missions"] .mission-list { height:min(64vh,390px); }
   #front[data-screen="missions"] .mission-list .war-button { min-height:clamp(45px,14vh,60px); }

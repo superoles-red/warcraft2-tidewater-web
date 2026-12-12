@@ -6,6 +6,8 @@ let data;
 const russian = {
   'Human Campaign':'Кампания людей', 'Orc Campaign':'Кампания орков',
   'Tides of Darkness':'Приливы Тьмы', 'Beyond the Dark Portal':'За Тёмным Порталом',
+  '{total} missions':'{total} миссий', '{count} of {total} completed':'Пройдено {count} из {total}',
+  'Completed':'Пройдено',
   'Campaign':'Кампания', 'Settings':'Настройки', 'Continue':'Продолжить', 'Back':'Назад', 'Close':'Закрыть',
   'Play':'Играть', 'Start':'Начать', 'Menu':'Меню', 'Game Menu':'Игровое меню',
   'Main Menu':'Главное меню', 'Restart':'Начать заново',
@@ -45,6 +47,8 @@ const russian = {
     'Warcraft II создала Blizzard Entertainment. Благодарим команды Tidewater и StormLib, Дж. К. Филдса за работу с MPQ и команду FFmpeg за инструменты обработки звука и видео.',
   'No scenarios match these filters.':'Нет сценариев с такими параметрами.',
   'Checking for updates…':'Проверяем обновления…', 'Loading mission…':'Загрузка миссии…',
+  'Loading the game files…':'Загрузка файлов игры…',
+  'Destroy your enemies':'Уничтожьте всех противников',
   'You have the latest version.':'Установлена последняя версия.',
   'The update is ready.':'Обновление готово.', 'Updates are unavailable right now.':'Не удалось проверить обновления.',
   'The update will apply when all open game windows are at the main menu.':

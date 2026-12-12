@@ -329,6 +329,16 @@ function createInterface({
   };
   return {
     frame, run, input, send, checkpoint,
+    get zoom() { return camera.zoom; },
+    restoreCamera({x, y, zoom}) {
+      // Older checkpoints only stored the center. Recompute bounds for the
+      // current orientation before centering, including any map-edge padding.
+      if (Number.isFinite(zoom) && zoom > 0 && zoom <= 1) {
+        frame(performance.now(), {factor:zoom / camera.zoom});
+      }
+      camera.centerOn(x, y, {useEdgeRoom:true});
+      onFrame();
+    },
     centerOn(x, y, {useEdgeRoom = true, clampBottom = false} = {}) {
       manualVerticalPan = false;
       if (view && view.height <= geometry.world.bottom && (clampBottom || view.height > view.width)) {
@@ -749,7 +759,7 @@ async function start() {
   const audio = makeAudio();
   await setLanguage().catch(() => setLanguage('en'));
   audio.language();
-  byId('loading-text').textContent = 'Loading the game files…';
+  byId('loading-text').textContent = t('Loading the game files…');
   const [data, patch, uiMeta, uiAtlas] = await Promise.all([
     bytes('./game/War2Dat.mpq'), bytes('./game/War2Patch.mpq'),
     readJson('./art/ui.json'), readImage('./art/ui.webp'),
@@ -796,6 +806,8 @@ async function start() {
   let lastPortrait = null;
   let notice = null;
   let infoKey = '';
+  const healthBars = new Map();
+  let healthValue;
   let manaBar;
   let litOrder;
   let progressBar;
@@ -996,6 +1008,7 @@ async function start() {
     const camera = view && {
       x:view.visibleGlobal.x + view.width / 2,
       y:view.visibleGlobal.y + view.height / 2,
+      zoom:adapter.zoom,
     };
     savingCheckpoint = adapter.checkpoint().then(bytes => {
       if (epoch !== checkpointEpoch) return;
@@ -1075,7 +1088,7 @@ async function start() {
       paintSelection(world);
     }
     else if (Number.isFinite(savedCamera?.x) && Number.isFinite(savedCamera?.y))
-      adapter.centerOn(savedCamera.x, savedCamera.y);
+      adapter.restoreCamera(savedCamera);
     else if (home) adapter.centerOn(home.x + home.width / 2, home.y + home.height / 2, {useEdgeRoom:false});
     if (!demoReturn) updateHud(world);
     nextTick = 0;
@@ -1216,7 +1229,7 @@ async function start() {
     const list = document.createElement('ul');
     for (const goal of goals ?? []) {
       const line = document.createElement('li');
-      line.textContent = goal;
+      line.textContent = t(goal);
       list.append(line);
     }
     showModal('Mission Objectives', [list, checkControl('Show every time', setting('objectives', true),
@@ -1506,6 +1519,16 @@ async function start() {
     manaBar.textContent = value;
   }
 
+  function updateHealth(unit) {
+    const bar = healthBars.get(unit.id);
+    if (!bar) return;
+    const ratio = clamp(unit.hp / Math.max(1, unit.maxHp), 1);
+    if (bar.ratio === ratio) return;
+    bar.ratio = ratio;
+    bar.element.style.width = `${ratio * 100}%`;
+    bar.element.dataset.health = ratio <= .25 ? 'critical' : ratio <= .5 ? 'low' : 'normal';
+  }
+
   function unitPortrait(unit, label, onClick) {
     const portrait = document.createElement('button');
     portrait.type = 'button';
@@ -1514,7 +1537,8 @@ async function start() {
     const meter = document.createElement('div');
     meter.className = 'health';
     const bar = document.createElement('span');
-    bar.style.width = `${clamp(unit.hp / Math.max(1, unit.maxHp), 1) * 100}%`;
+    healthBars.set(unit.id, {element:bar});
+    updateHealth(unit);
     meter.append(bar);
     portrait.append(art.portrait(unit.kind, unit.colour), meter);
     portrait.addEventListener('click', onClick);
@@ -1544,15 +1568,23 @@ async function start() {
     const selected = units.length === 1 ? units[0] : null;
     const subject = selected && world.actions.find(action => action.op === 'cancel' && action.subject?.unit === selected.id)?.subject;
     const passengers = selected && world.passengers;
-    const cargoKey = passengers?.map(unit => unit && `${unit.id}:${unit.hp}`).join(',') ?? '';
-    const key = units.map(unit => [unit.id, unit.kind, unit.colour, unit.hp, unit.progress != null, unit.construction,
-      unit.level, unit.mana != null, unit.resourcesAmount].join(':')).join(',') + ':' + workSubjectKey(subject) + ':' + cargoKey;
+    const cargoKey = passengers?.map(unit => unit?.id).join(',') ?? '';
+    const showHealth = selected && selected.owner === world.player && selected.hp <= 9999 && selected.maxHp <= 9999;
+    const hp = showHealth ? `${selected.hp} / ${selected.maxHp}` : '';
+    const key = units.map(unit => [unit.id, unit.kind, unit.colour, unit.progress != null, unit.construction,
+      unit.level, unit.mana != null, unit.resourcesAmount, unit.armor, unit.damageRange, unit.range, unit.sight,
+      unit.displaySpeed].join(':')).join(',') + ':' + workSubjectKey(subject) + ':' + cargoKey + ':' + Boolean(showHealth);
     if (infoKey === key) {
+      for (const unit of units) updateHealth(unit);
+      for (const unit of passengers ?? []) if (unit) updateHealth(unit);
+      if (healthValue && healthValue.textContent !== hp) healthValue.textContent = hp;
       updateProgress(selected?.progress);
       updateMana(selected?.mana);
       return;
     }
     infoKey = key;
+    healthBars.clear();
+    healthValue = null;
     progressBar = null;
     manaBar = null;
     selection.replaceChildren();
@@ -1584,6 +1616,12 @@ async function start() {
         level.textContent = `${t('Level')} ${unit.level}`;
         name.append(level);
       }
+      if (showHealth) {
+        healthValue = document.createElement('span');
+        healthValue.className = 'unit-hp';
+        healthValue.textContent = hp;
+        name.append(healthValue);
+      }
       grid.append(name);
       if (passengers) {
         selection.append(grid, passengerPortraits(unit, passengers));
@@ -1592,7 +1630,6 @@ async function start() {
       const stats = document.createElement('div');
       stats.className = 'stats';
       const own = unit.owner === world.player;
-      if (own && unit.hp <= 9999 && unit.maxHp <= 9999) stats.textContent = `${unit.hp} / ${unit.maxHp}`;
       const rows = unit.kind === 92 ? [['Gold left', unit.resourcesAmount]] :
         [86, 87, 93].includes(unit.kind) && !unit.construction ? [['Oil left', unit.resourcesAmount]] :
         own && !unit.building ? [
@@ -1602,7 +1639,9 @@ async function start() {
       for (const [label, value] of rows) {
         if (value == null) continue;
         const row = document.createElement('div');
-        row.textContent = `${t(label)}: ${value}`;
+        const number = document.createElement('b');
+        number.textContent = value;
+        row.append(t(label) + ' ', number);
         stats.append(row);
       }
       if (own && unit.mana != null) {
@@ -1630,7 +1669,8 @@ async function start() {
         stats.append(row);
         updateProgress(unit.progress);
       }
-      selection.append(grid, stats);
+      selection.append(grid);
+      if (stats.childElementCount) selection.append(stats);
     } else selection.append(grid);
   }
 
@@ -1655,12 +1695,13 @@ async function start() {
   function showCommands(world) {
     const actions = shownActions(world);
     const colour = localPlayerColour(world);
-    const key = JSON.stringify([actions, armed, Boolean(placement), colour]);
+    const key = JSON.stringify([actions, Boolean(placement), colour]);
     if (panelKey !== key) {
       panelKey = key;
       litOrder = undefined;
       commands.replaceChildren();
       const used = new Set();
+      let rows = 1;
       actions.forEach((command, index) => {
         const el = document.createElement('button');
         el.type = 'button';
@@ -1671,8 +1712,8 @@ async function start() {
         if (!cancel && slot == null) return;
         if (!cancel) used.add(slot);
         el.className = 'command' + (cancel ? ' cancel' : '') +
-          (armed === commandKey(command) ? ' armed' : '') +
           (command.enabled === false ? ' unavailable' : '');
+        el.dataset.key = commandKey(command);
         el.title = priceLabel(command);
         el.setAttribute('aria-label', commandLabel(command));
         el.dataset.command = command.op;
@@ -1680,6 +1721,7 @@ async function start() {
         if (command.action != null) el.dataset.action = command.action;
         el.dataset.order = command.action ? command.op + ':' + command.action : command.op;
         if (!cancel) {
+          rows = Math.max(rows, 1 + Math.floor(slot / 3));
           el.style.gridColumn = slot % 3 + 1;
           el.style.gridRow = 3 - Math.floor(slot / 3);
         }
@@ -1687,17 +1729,22 @@ async function start() {
         el.addEventListener('click', () => activateCommand(command));
         commands.append(el);
       });
+      commands.hidden = Boolean(placement);
+      byId('placement').hidden = !placement;
+      const area = byId('command-area');
+      area.classList.toggle('placing', Boolean(placement));
+      area.style.setProperty('--command-rows', rows);
     }
     const primary = world.units.find(unit => unit.id === world.selection[0] && unit.owner === world.player);
     const activeOrder = orderCommands[primary?.order] ?? '';
-    if (litOrder !== activeOrder) {
-      litOrder = activeOrder;
-      for (const command of commands.children)
+    const highlight = activeOrder + '/' + armed;
+    if (litOrder !== highlight) {
+      litOrder = highlight;
+      for (const command of commands.children) {
         command.classList.toggle('current-order', command.dataset.order === activeOrder);
+        command.classList.toggle('armed', command.dataset.key === armed);
+      }
     }
-    commands.hidden = Boolean(placement);
-    byId('placement').hidden = !placement;
-    byId('command-area').classList.toggle('placing', Boolean(placement));
     const armedCommand = actions.find(cmd => commandKey(cmd) === armed);
     const hint = notice?.until > performance.now() ? notice.message : placement ?
       (placementTile && !placementTile.valid ? commandReason(placementTile) || t('Choose another site') :
@@ -1710,6 +1757,7 @@ async function start() {
     const nextDetailKey = JSON.stringify([message, price?.cost, price?.manaCost, summary, reason]);
     if (detailKey !== nextDetailKey) {
       detailKey = nextDetailKey;
+      detail.hidden = !message;
       detail.replaceChildren(message);
       const costs = costTokens(price);
       if (costs) detail.append(costs);
@@ -1721,7 +1769,6 @@ async function start() {
         detail.append(line);
       }
     }
-    detail.hidden = !message;
   }
 
   function updateHud(world) {
@@ -1772,6 +1819,26 @@ async function start() {
     if (minimapPan === event.pointerId) minimapPan = undefined;
   });
   minimap.addEventListener('contextmenu', event => event.preventDefault());
+  game.addEventListener('wheel', event => {
+    if (!adapter.input.state().inputAllowed || modal.open || event.buttons || !event.deltaY ||
+        event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvasRect.height : 1);
+    const factor = Math.exp(Math.max(-.35, Math.min(.35, -pixels / 500)));
+    const anchor = {x:event.clientX, y:event.clientY};
+    adapter.input.pinchZoom({...anchor, distance:100}, {...anchor, distance:100 * factor});
+  }, {passive:false});
+  window.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || modal.open ||
+        demoReturn || !adapter.input.state().inputAllowed) return;
+    event.preventDefault();
+    if (placement) cancelPlacement();
+    else if (armed || aim || commandGroup != null) {
+      if (!armed) commandGroup = null;
+      armed = aim = null;
+      updateHud(adapter.world);
+    } else showMenu();
+  });
   byId('menu-button').addEventListener('click', () => { audio.play('button'); showMenu(); });
   byId('place-button').addEventListener('click', confirmPlacement);
   byId('cancel-placement').addEventListener('click', () => { audio.play('button'); cancelPlacement(); });

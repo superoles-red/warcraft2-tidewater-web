@@ -134,6 +134,7 @@
       pause(g) { if (independent) stop(); else fallback.pause(g); },
       reset() { stop(); view = position = null; independent = false; zoom = 1; fallback.reset(); },
       get independent() { return independent; },
+      get zoom() { return zoom; },
       get active() { return independent ? dragging || !!(velocityX || velocityY) : fallback.active; },
       get settled() { return independent ? !!view : fallback.settled; },
       debug() {

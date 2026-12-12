@@ -22,7 +22,13 @@ Use **Files → Update** to check for a new shell. The shell updates separately
 from the ZIP and applies on a safe menu screen. **Replace Game ZIP** opens the
 local file picker. **Export Save** and **Import Save** transfer campaign progress
 and the selected mission. The **Continue** slot preserves the current battle
-and camera on the same installation.
+and camera position and zoom on the same installation. Older checkpoints
+without zoom still load at the original scale.
+
+In a battle, drag to pan and pinch to zoom. With a mouse, scroll over the map
+to zoom around the pointer. Escape backs out of a pending command or opens
+the game menu. Campaign selection shows progress for each side, and Continue
+shows the current mission or scenario.
 
 ## Install on Android
 

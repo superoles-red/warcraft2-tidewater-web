@@ -1,0 +1,183 @@
+/* Size the logo from the space left over after laying out the buttons. */
+#front[data-screen="main"] {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--safe-bottom) + 12dvh);
+}
+#front[data-screen="main"] .front-logo {
+  flex: 1 1 0;
+  margin: auto;
+  min-height: 0;
+  padding-block: 9px;
+  width: min(85%, 445px);
+  max-width: none;
+  max-height: 190px;
+  align-self: center;
+  filter: drop-shadow(0 4px 4px #201000a6);
+}
+#front[data-screen="main"] .front-panel { flex: none; align-self: center; width: min(86%, 410px); }
+#front[data-screen="main"] .war-button {
+  --theme-button-rim: #d1ac69;
+  min-height: clamp(54px, 9.2dvh, 76px);
+  box-shadow: var(--theme-button-shadow), inset 0 5px 9px #ffdea01c, inset 0 -7px 9px #09050140;
+}
+#front[data-screen="main"] .war-button::before { opacity: .32; }
+.resume-title {
+  display: block;
+  margin-top: 2px;
+  color: #f2d391;
+  font-size: .68em;
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#front:is([data-screen="campaigns"], [data-screen="settings"], [data-screen="story"]) {
+  grid-template-rows: minmax(0, 1fr);
+  padding-bottom: calc(var(--safe-bottom) + var(--back-size) + 10px);
+}
+#front:is([data-screen="campaigns"], [data-screen="settings"], [data-screen="story"]) .front-logo {
+  display: none;
+}
+#front:is([data-screen="campaigns"], [data-screen="settings"], [data-screen="story"]) .front-panel {
+  align-self: center;
+  width: min(94%, 460px);
+}
+#front:is([data-screen="settings"], [data-screen="story"]) .front-heading {
+  margin-bottom: 14px;
+  color: var(--paper);
+}
+#front[data-screen="campaigns"] .front-art {
+  inset: 0;
+  opacity: .22;
+}
+#front[data-screen="campaigns"] .front-panel {
+  gap: clamp(10px, 3dvh, 24px);
+}
+#front[data-screen="campaigns"] .front-content {
+  gap: clamp(14px, 3.2dvh, 28px);
+  overflow-y: auto;
+  padding: 4px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+#front[data-screen="campaigns"] .front-heading {
+  margin: 0;
+  color: #fff0c9;
+  font-size: clamp(28px, 9vmin, 42px);
+  text-shadow: 0 2px 3px #0b0500, 0 0 15px #130900;
+}
+
+.episode {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(7px, 1.3dvh, 12px);
+}
+.episode h2 {
+  display: flex;
+  align-items: center;
+  gap: .55em;
+  color: #ffda8a;
+  white-space: nowrap;
+  font-size: clamp(20px, 6vmin, 27px);
+}
+.episode h2::before, .episode h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, #d7b071);
+}
+.episode h2::after { transform: rotate(180deg); }
+.episode [data-campaign] {
+  --race-shade: #541711;
+  --illustration: url('./art/briefing/orc-0.webp');
+  --art-size: 78%;
+  --art-position: 158% 51%;
+  --theme-button-rim: #c39a5f;
+  min-height: clamp(66px, 11dvh, 115px);
+  padding: 8px 6%;
+  text-align: left;
+  color: #fff2d6;
+  background: linear-gradient(110deg, var(--race-shade), #17110d);
+  box-shadow: var(--theme-button-shadow), 0 3px 8px #0008;
+}
+.episode [data-campaign="xorc"] { --illustration: url('./art/briefing/orc-3.webp'); }
+.episode [data-campaign$="human"] {
+  --race-shade: #142e58;
+  --illustration: url('./art/briefing/human-0.webp');
+  --art-size: 84%;
+  --art-position: 122% 64%;
+}
+.episode [data-campaign="xhuman"] { --illustration: url('./art/briefing/human-3.webp'); }
+.episode [data-campaign]::before {
+  opacity: 1;
+  background:
+    linear-gradient(0deg, #0c080675, transparent 65%, #ffda8a12),
+    linear-gradient(90deg, var(--race-shade) 0%, var(--race-shade) 35%, transparent 85%),
+    var(--illustration) var(--art-position) / var(--art-size) auto no-repeat;
+}
+.episode .recent, #front .mission-list [aria-current] {
+  outline: 1px solid #ffdb82;
+  outline-offset: 1px;
+}
+.campaign-status {
+  display: block;
+  margin-top: .24em;
+  font-size: .7em;
+  font-weight: 600;
+  color: #ffda95;
+  font-variant-numeric: lining-nums;
+}
+#front[data-screen="missions"] .mission-list { padding: 3px 6px 3px 3px; }
+.mission-list .completed { padding-inline: 34px; }
+#front[data-screen="missions"] .front-art,
+#front[data-screen="missions"] .front-logo { display: none; }
+#front .mission-list[data-faction="human"] .war-button:not(:disabled) {
+  --theme-hue: 221;
+  --theme-face: url('./art/menu/human-wide-button.webp');
+}
+
+@media (orientation: landscape) {
+  #front[data-screen="main"] {
+    padding-bottom: calc(var(--safe-bottom) + 5dvh);
+  }
+  #front[data-screen="main"] .war-button { min-height: clamp(42px, 13dvh, 64px); }
+  #front[data-screen="main"] .front-logo { width: min(60%, 390px); }
+  #front[data-screen="main"] .front-panel { width: min(64%, 405px); }
+  #front:is([data-screen="campaigns"], [data-screen="settings"], [data-screen="story"]) {
+    padding-block-end: var(--safe-bottom);
+  }
+  #front:is([data-screen="campaigns"], [data-screen="settings"], [data-screen="story"]) .front-panel {
+    width: min(890px, 100% - 2 * (var(--back-size) + 8px));
+  }
+  #front[data-screen="campaigns"] .front-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(10px, 2vw, 28px);
+  }
+  #front[data-screen="campaigns"] .episode [data-campaign] {
+    min-height: clamp(65px, 21dvh, 120px);
+    font-size: clamp(17px, 3.1vw, 27px);
+  }
+  #front[data-screen="campaigns"] .episode h2 { font-size: clamp(18px, 2.9vw, 26px); }
+  #front[data-screen="settings"] .front-panel { max-width: 600px; }
+  #front[data-screen="settings"] .front-content {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(6px, 2vmin, 12px);
+  }
+  #front[data-screen="settings"] .war-button {
+    font-size: clamp(17px, 2.6vw, 24px);
+    min-height: clamp(44px, 14dvh, 65px);
+  }
+  #front[data-screen="story"] .front-panel { max-width: 430px; }
+}
+
+@media (orientation: landscape) and (max-width: 519px) {
+  #front[data-screen="campaigns"] .front-content {
+    display: flex;
+  }
+  #front[data-screen="campaigns"] .episode { flex: none; }
+  #front[data-screen="settings"] .front-content { grid-template-columns: 1fr; }
+}
