@@ -81,8 +81,9 @@
     }
     const inWorld = p => p && !p.padding && p.x >= p.geometry.world.left && p.x < p.geometry.world.right &&
       p.y >= p.geometry.world.top && p.y < p.geometry.world.bottom;
-    const canPanFromPadding = (event,p,current) => p?.padding && event.pointerType==='touch' &&
-      event.button===0 && !current.targetPending && !current.buildingPending;
+    // A primary drag in the map margin only controls the camera, even while
+    // choosing a target or a building site. Never clamp a margin tap to a tile.
+    const canPanFromPadding = (event,p) => commandMode() && p?.padding && event.button===0;
     function nativePoint(p, inset = 0) {
       const world = p.geometry.world;
       const ix = Math.min(inset, (world.right - world.left - 1) / 2);
@@ -339,7 +340,7 @@
         return enabled && !destroyed;
       if(!enabled||destroyed||(event.button!==0&&event.button!==2))return false;
       const current=state(),p=point(event);
-      return startAllowed(current)&&(inWorld(p)||canPanFromPadding(event,p,current));
+      return startAllowed(current)&&(inWorld(p)||canPanFromPadding(event,p));
     }
     function down(event) {
       if (gesture) return event.button === 0 || event.button === 2;
@@ -354,7 +355,7 @@
       }
       const p = (event.button === 0 || event.button === 2) && point(event);
       const current=state();
-      const building=current.buildingPending===true;
+      const building=current.buildingPending===true && !p?.padding;
       const touch = commandMode() && event.pointerType === 'touch';
       const startedAt = eventTime(event);
       const previous = previousTap?.point;
@@ -368,7 +369,7 @@
       const selectionFinishing = boxTap && previousTap.committed && current.inGame===true &&
         current.dialogOpen===false && current.trusted!==false;
       if (!enabled || destroyed || (!startAllowed(current)&&!selectionFinishing) ||
-          (!inWorld(p)&&!canPanFromPadding(event,p,current))) {
+          (!inWorld(p)&&!canPanFromPadding(event,p))) {
         if (previousTap) commitTouchTap(previousTap);
         return false;
       }
@@ -433,7 +434,7 @@
       else if (g.mode === 'pan') {
         // Keep the real pointer away from edge-scroll while native camera pulses
         // implement the drag. Preserve fractional movement until a full tile exists.
-        if(!g.buildingPan)moveNative(p, 16);
+        if(!g.buildingPan && !g.origin.padding)moveNative(p, 16);
         if(g.pixelPan){
           if(!commandMode()){cancel();return true;}
           api.panPixels(-(p.clientX-g.last.clientX)*p.panScaleX,
@@ -447,8 +448,7 @@
           api.panTiles(dx, dy);
           g.remainderX -= dx; g.remainderY -= dy;
         }
-      } else if (g.mode === 'box') moveNative(p);
-      else moveNative(p);
+      } else if (!g.origin.padding) moveNative(p);
       if (g.mode !== 'pending') g.last = p;
       return true;
     }
@@ -483,9 +483,9 @@
           // While building, a right drag must cancel, never start a native left box.
           const last=g.placementLastValid||g.origin;press(1,last);release(1,last);
         }else if (g.mode === 'pending') {
+          if (g.origin.padding) return true;
           const current = state();
           if (g.touch) {
-            if(g.origin.padding)return true;
             const tap = point(event,g.geometry,false);
             if (!inWorld(tap) || !startAllowed(current) || current.buildingPending) return true;
             if (g.targetPendingAtStart || current.targetPending) {

@@ -424,7 +424,6 @@ function makeAudio() {
   let trackIndex = 0;
   let skipFirstTrack = false;
   let loopPoint = 0;
-  let nextTrack;
   let narration;
   let languageAudio;
   let audioContext;
@@ -483,8 +482,6 @@ function makeAudio() {
   }
 
   function clearMusic() {
-    clearTimeout(nextTrack);
-    nextTrack = undefined;
     musicLoop?.clear();
     if (!music?.hasAttribute('src')) return;
     music.pause();
@@ -502,24 +499,21 @@ function makeAudio() {
   }
 
   function trackEnded() {
-    if (!music.ended || nextTrack !== undefined) return;
+    if (!music.ended) return;
     const tracks = files[musicKey];
     if (loopPoint) {
       music.currentTime = loopPoint;
       sync();
     } else if (tracks?.length > 1) {
-      nextTrack = setTimeout(() => {
-        nextTrack = undefined;
-        trackIndex = (trackIndex + 1) % tracks.length || (skipFirstTrack ? 1 : 0);
-        sync();
-      }, 2000);
+      trackIndex = (trackIndex + 1) % tracks.length || (skipFirstTrack ? 1 : 0);
+      sync();
     }
   }
 
   function sync() {
     const tracks = files[musicKey];
     const path = tracks?.[trackIndex];
-    if (!unlocked || !path || nextTrack !== undefined) return;
+    if (!unlocked || !path) return;
     const playing = volumes.music > 0 && !document.hidden && !mediaActive;
     const source = audioPath(path);
     if (tracks.length === 1 && audioContext) {
