@@ -1,3 +1,6 @@
+import {frameColours} from './frame-colours.js';
+import {fogPixels} from './fog.js';
+import {createMinimap} from './minimap.js';
 import {createCycles} from './palette-cycles.js';
 import {createChunkCache} from './chunk-cache.js';
 
@@ -53,7 +56,6 @@ function indexedSprite(indices, size, palette) {
 
 const charmOffsets = [0, 16, 16, 32, 48];
 const fireLift = [0, 0, 24, 20, 26];
-const playerDots = [208, 1, 216, 220, 224, 228, 255, 2];
 
 export function sameUnits(previous, next) {
   if (previous === next) return true;
@@ -73,7 +75,7 @@ export function sameUnits(previous, next) {
 
 const noBuildings = [];
 
-export async function createMapRenderer(game, minimap, initialWorld, invalidate = () => {}) {
+export async function createMapRenderer(game, minimap, initialWorld, invalidate = () => {}, rescued = false) {
   const root = eraDirectory(initialWorld);
   const catalog = await readJson(root + '/sprites.json').then(atlas => ({atlas, source:root}))
     .catch(async error => {
@@ -81,9 +83,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
       return {atlas: await readJson('./art/sprites.json'), source:'./art'};
     });
   const {atlas, source} = catalog;
-  const [tiles, fogShapes, fogCodes, previewTerrain, effectAtlas, effectImage] = await Promise.all([
+  const [tiles, fogCodes, previewTerrain, effectAtlas, effectImage] = await Promise.all([
     readImage(source + '/tiles.webp'),
-    readImage(source + '/fog-shapes.png'),
     readJson('./art/fog-codes.json'),
     initialWorld.terrain ? null : readImage('./art/terrain.webp'),
     readJson('./art/effects.json'),
@@ -92,26 +93,20 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
   const {palette, charms, shadow} = initialWorld.overlays;
   const icons = charms.map(frame => indexedSprite(frame, 16, palette));
   const airShadow = indexedSprite(shadow, 23, palette);
-  const colours = palette.map(rgb => 'rgb(' + rgb.join(',') + ')');
-  const attacked = new Map();
-  const cycles = createCycles(initialWorld.overlays.cycles, root.endsWith('/winter'));
+  const cycles = createCycles(initialWorld.overlays.cycles, root.split('/').at(-1), rescued);
+  const frames = frameColours(initialWorld.overlays, cycles);
   const water = new Map(initialWorld.overlays.water.map(([id, pixels]) =>
     [id, {indices:Uint8Array.from(pixels), revision:-1}]));
   let tide = 0;
   const tile = initialWorld.tileSize;
-  const minimapSize = 128;
   const mapWidth = initialWorld.width, mapHeight = initialWorld.height;
   const width = mapWidth * tile, height = mapHeight * tile;
   const tileColumns = tiles.width / tile;
   const cells = initialWorld.terrain ? Uint16Array.from(initialWorld.terrain) : null;
   if (cells && cells.length !== mapWidth * mapHeight) throw new Error('Invalid terrain for this mission.');
-  const shapeSheet = surface(tile, tile * fogCodes.length);
-  shapeSheet.ctx.drawImage(fogShapes, 0, 0);
-  const shapes = shapeSheet.ctx.getImageData(0, 0, tile, tile * fogCodes.length).data;
-  const miniTerrain = surface(minimapSize, minimapSize);
+  const shapes = Uint8Array.from(initialWorld.overlays.fog);
+  const mini = createMinimap(minimap, mapWidth, tile, palette, cycles);
   const ctx = game.getContext('2d', {alpha: false});
-  const miniContext = minimap.getContext('2d');
-  const blendMobileFog = matchMedia('(pointer: coarse)').matches;
   const fogStamps = new Map();
   const fogShown = new Int16Array(mapWidth * mapHeight).fill(-1);
   const chunkTiles = 8;
@@ -131,15 +126,12 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     [219,28,28], [231,20,20], [243,8,8], [255,0,0],
   ].map(rgb => placementStamp(tile, 'rgb(' + rgb.join(',') + ')'));
   const spritePages = new Map();
-  const teamFrames = new Map();
   const pageNames = atlas.pages || [atlas.image || 'sprites.webp'];
   let world = initialWorld;
-  let unitOrder, miniOrder;
+  let unitOrder;
   let rememberedBuildings = initialWorld.rememberedBuildings ?? noBuildings;
   let painted;
-  let miniPainted;
   let paintRevision = 0;
-  let miniRevision = 0;
   let fogArrays = [];
   let mapEffects = [];
 
@@ -166,7 +158,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     const frames = meta.frames ?? meta.colours?.[unit.colour] ?? Object.values(meta.colours || {})[0];
     const rectangle = frames?.[unit.frame];
     if (!rectangle || rectangle[2] <= 0 || rectangle[3] <= 0) return null;
-    return {rectangle, size: meta.size, page: rectangle[6] ?? 0,
+    return {rectangle, sheet:carried ? unit.kind + ':' + unit.carry : unit.picture,
+      size:meta.size, page: rectangle[6] ?? 0,
       keyed: meta.frames != null && rectangle[7] !== 0};
   }
 
@@ -174,56 +167,16 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     .map(unit => spriteFrame(unit)?.page).filter(Number.isInteger))]
     .map(loadPage));
 
-  function fogStamp(visible, explored, blend) {
-    const key = (Number(blend) * 17 + visible) * 17 + explored;
-    if (fogStamps.has(key)) return fogStamps.get(key);
-    const stamp = new ImageData(tile, tile);
-    const pixels = stamp.data;
-    function lookup(code, pixel) {
-      if (code < 1 || code > 15) return -1;
-      const index = 4 * (code * tile * tile + pixel);
-      return shapes[index + 3] === 0 ? -1 : index;
-    }
-    for (let pixel = 0; pixel < tile * tile; ++pixel) {
-      const even = (pixel % tile + Math.floor(pixel / tile)) % 2 === 0;
-      const offset = 4 * pixel;
-      if (blend) {
-        const grey = lookup(explored, pixel);
-        if (visible === 16) {
-          pixels[offset + 3] = explored === 16 || grey >= 0 ? 255 : 128;
-          if (grey >= 0) {
-            for (let channel = 0; channel < 3; ++channel)
-              pixels[offset + channel] = shapes[grey + channel] * .5;
-          }
-        } else if (grey >= 0) {
-          pixels.set(shapes.subarray(grey, grey + 4), offset);
-        } else {
-          const source = lookup(visible, pixel);
-          if (source >= 0) {
-            pixels.set(shapes.subarray(source, source + 3), offset);
-            // Average the two checker phases so rescaling on a phone cannot
-            // turn adjacent fog pixels into a scrolling interference pattern.
-            pixels[offset + 3] = 128;
-          }
-        }
-        continue;
-      }
-      if (visible === 16 && (explored === 16 || even)) pixels[offset + 3] = 255;
-      else {
-        const grey = lookup(explored, pixel);
-        const source = grey >= 0 ? grey : even ? lookup(visible, pixel) : -1;
-        if (source >= 0) pixels.set(shapes.subarray(source, source + 4), offset);
-      }
-    }
-    const stampSurface = surface(tile, tile);
-    stampSurface.ctx.putImageData(stamp, 0, 0);
-    fogStamps.set(key, stampSurface.canvas);
-    return stampSurface.canvas;
-  }
-
-  function fogForTile(index, blend = blendMobileFog) {
+  function fogForTile(index) {
     const key = fogShown[index];
-    return key < 17 ? null : fogStamp(Math.floor(key / 17), key % 17, blend);
+    if (key < 17) return null;
+    if (!fogStamps.has(key)) {
+      const stamp = surface(tile, tile);
+      const pixels = fogPixels(Math.floor(key / 17), key % 17, shapes, palette);
+      stamp.ctx.putImageData(new ImageData(pixels, tile, tile), 0, 0);
+      fogStamps.set(key, stamp.canvas);
+    }
+    return fogStamps.get(key);
   }
 
   function paintTerrain(context, i, dx, dy, dw = tile, dh = tile) {
@@ -276,29 +229,10 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     }
   }
 
-  function paintMiniTile(index) {
-    const x = index % mapWidth, y = Math.floor(index / mapWidth);
-    const left = Math.floor(x * minimapSize / mapWidth), top = Math.floor(y * minimapSize / mapHeight);
-    const w = Math.floor((x + 1) * minimapSize / mapWidth) - left;
-    const h = Math.floor((y + 1) * minimapSize / mapHeight) - top;
-    if (!w || !h) return;
-    const context = miniTerrain.ctx;
-    context.clearRect(left, top, w, h);
-    if (fogShown[index] === 16 * 17 + 16) {
-      context.fillStyle = '#000b';
-      context.fillRect(left, top, w, h);
-    } else {
-      paintTerrain(context, index, left, top, w, h);
-      const fog = fogForTile(index, true);
-      if (fog) context.drawImage(fog, left, top, w, h);
-    }
-  }
-
   function refreshTile(index, terrain, vision) {
     const x = index % mapWidth, y = Math.floor(index / mapWidth);
     const c = chunks.get(Math.floor(x / chunkTiles), Math.floor(y / chunkTiles));
     if (c) paintTile(c, index, x % chunkTiles * tile, y % chunkTiles * tile, terrain, vision);
-    paintMiniTile(index);
   }
 
   function prepareChunk(cx, cy, spare) {
@@ -358,32 +292,6 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     ++paintRevision;
   }
 
-  function sameMarkers(previous, next) {
-    return previous === next || (previous.length === next.length && next.every((unit, index) => {
-      const old = previous[index];
-      if (old.minimap === false || unit.minimap === false) return old.minimap === unit.minimap;
-      return old.id === unit.id && (old.tileX ?? old.x / tile) === (unit.tileX ?? unit.x / tile) &&
-        (old.tileY ?? old.y / tile) === (unit.tileY ?? unit.y / tile) &&
-        old.width === unit.width && old.height === unit.height && old.owner === unit.owner &&
-        old.colour === unit.colour && old.kind === unit.kind;
-    }));
-  }
-
-  function updateAttackMarks(state) {
-    // Keep a hit visible for one classic minimap refresh period. The touch
-    // minimap follows the camera more frequently, so panning mustn't clear it.
-    for (const id of state.attacked ?? []) {
-      attacked.set(id, state.tick + 40);
-      ++miniRevision;
-    }
-    for (const [id, until] of attacked) {
-      if (until <= state.tick) {
-        attacked.delete(id);
-        ++miniRevision;
-      }
-    }
-  }
-
   function drawFire(unit) {
     const [kind, index] = unit.fire;
     const sheet = effectAtlas[kind];
@@ -410,44 +318,42 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
       if ((effect.kind === 0x1c) !== groundMarkers) continue;
       const sheet = effectAtlas[effect.kind], frame = sheet?.frames[effect.frame];
       if (!frame) continue;
-      const [sx, sy, w, h, ox, oy] = frame;
+      const [, , w, h, ox, oy] = frame;
       if (!w || !h) continue;
       const half = Math.floor(sheet.size[0] / 2);
       const x = effect.mirrored ? effect.x + half - w - ox : effect.x - half + ox;
       const y = effect.y + oy - Math.floor(sheet.size[1] / 2);
       if (x + w <= left || y + h <= top || x >= left + view.width || y >= top + view.height) continue;
+      const [picture, px, py] = frames.frame(effectImage, frame, 'fx' + effect.kind, effect.frame);
       if (effect.mirrored) {
         ctx.save();
         ctx.translate(x + w, y);
         ctx.scale(-1, 1);
-        ctx.drawImage(effectImage, sx, sy, w, h, 0, 0, w, h);
+        ctx.drawImage(picture, px, py, w, h, 0, 0, w, h);
         ctx.restore();
       } else {
-        ctx.drawImage(effectImage, sx, sy, w, h, x, y, w, h);
+        ctx.drawImage(picture, px, py, w, h, x, y, w, h);
       }
     }
   }
 
   function update(state, elapsed = 0, placing = false) {
     const previousRevision = paintRevision;
-    const previousMini = miniRevision;
-    const turn = cycles.advance(elapsed, placing);
+    const turn = cycles.advance(elapsed, placing, state.ownerChanged);
+    const miniChanged = mini.update(state.minimapPixels, turn);
+    if (turn.sprites) {
+      frames.refreshIcons();
+      ++paintRevision;
+    }
     if (turn.water && water.size) {
       ++tide;
       ++paintRevision;
     }
     if (turn.blocked) ++paintRevision;
-    if (turn.attack && attacked.size) ++miniRevision;
     updateMapEffects(state);
-    updateAttackMarks(state);
     const terrainChanged = applyTerrain(state);
     const visionChanged = updateFog(state);
     const remembered = state.rememberedBuildings ?? noBuildings;
-    if (!unitOrder || terrainChanged || visionChanged || world.player !== state.player ||
-        !sameMarkers(world.units, state.units) || !sameMarkers(rememberedBuildings, remembered)) {
-      ++miniRevision;
-      miniOrder = [...state.units].sort((a, b) => b.owner - a.owner || b.id - a.id);
-    }
     if (!sameUnits(rememberedBuildings, remembered)) ++paintRevision;
     rememberedBuildings = remembered;
     if (!unitOrder || !sameUnits(world.units, state.units) ||
@@ -456,31 +362,7 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
       unitOrder = [...state.units].sort((a, b) => Number(!!a.air) - Number(!!b.air) || a.drawRank - b.drawRank);
     }
     world = state;
-    return paintRevision !== previousRevision || miniRevision !== previousMini;
-  }
-
-  function tileColours(image, frame, unit) {
-    const [x, y, w, h] = frame.rectangle;
-    const colours = atlas.teamColours?.[unit.colour];
-    if (!frame.keyed || !colours) return [image, x, y];
-    const key = `${frame.page}:${x}:${y}:${unit.colour}`;
-    if (!teamFrames.has(key)) {
-      const tinted = surface(w, h);
-      tinted.ctx.drawImage(image, x, y, w, h, 0, 0, w, h);
-      const pixels = tinted.ctx.getImageData(0, 0, w, h);
-      let changed = false;
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        const blue = pixels.data[i + 2];
-        if (pixels.data[i] !== 1 || pixels.data[i + 1] !== 255 || blue > 3 || !pixels.data[i + 3]) continue;
-        pixels.data.set(colours[blue], i);
-        changed = true;
-      }
-      if (changed) tinted.ctx.putImageData(pixels, 0, 0);
-      teamFrames.set(key, changed ? tinted.canvas : null);
-      if (teamFrames.size > 320) teamFrames.delete(teamFrames.keys().next().value);
-    }
-    const colored = teamFrames.get(key);
-    return colored ? [colored, 0, 0] : [image, x, y];
+    return paintRevision !== previousRevision || miniChanged;
   }
 
   function drawUnit(unit) {
@@ -488,7 +370,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     if (!frame) return;
     const image = spritePages.get(frame.page)?.image;
     if (!image) { loadPage(frame.page); return; }
-    const [picture, sx, sy] = tileColours(image, frame, unit);
+    const team = frame.keyed && atlas.teamColours?.[unit.colour];
+    const [picture, sx, sy] = frames.frame(image, frame.rectangle, frame.sheet, unit.frame, team, unit.colour);
     const [, , w, h, offsetX, offsetY] = frame.rectangle;
     const x = unit.x + unit.width / 2;
     const y = unit.y + unit.height / 2 - Math.floor(frame.size[1] / 2) + offsetY - (unit.bob ?? 0);
@@ -501,38 +384,6 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     } else {
       ctx.drawImage(picture, sx, sy, w, h, Math.round(x - frame.size[0] / 2 + offsetX), y, w, h);
     }
-  }
-
-  function drawMinimap(view) {
-    const mapScale = minimapSize;
-    const x = Math.round(view.visibleGlobal.x * mapScale / width);
-    const y = Math.round(view.visibleGlobal.y * mapScale / height);
-    const w = Math.round(view.width * mapScale / width);
-    const h = Math.round(view.height * mapScale / height);
-    const id = [miniRevision, x, y, w, h].join(':');
-    if (id === miniPainted) return;
-    miniPainted = id;
-    if (minimap.width !== mapScale || minimap.height !== mapScale) minimap.width = minimap.height = mapScale;
-    miniContext.imageSmoothingEnabled = false;
-    miniContext.clearRect(0, 0, mapScale, mapScale);
-    miniContext.drawImage(miniTerrain.canvas, 0, 0);
-    for (const layer of [rememberedBuildings, miniOrder]) {
-      for (const unit of layer) {
-        if (unit.minimap === false) continue;
-        const kind = unit.kind ?? unit.picture;
-        miniContext.fillStyle = kind === 93 ? colours[0] : kind === 57 ? colours[247] :
-          attacked.has(unit.id) ? cycles.mark :
-          !world.demo && unit.colour === world.playerColour ? colours[250] : colours[playerDots[unit.colour] ?? 251];
-        miniContext.fillRect(
-          Math.floor((unit.tileX ?? unit.x / tile) * mapScale / mapWidth),
-          Math.floor((unit.tileY ?? unit.y / tile) * mapScale / mapHeight),
-          Math.max(2, Math.floor(unit.width * mapScale / width)),
-          Math.max(2, Math.floor(unit.height * mapScale / height)),
-        );
-      }
-    }
-    miniContext.strokeStyle = '#fff7df';
-    miniContext.strokeRect(x + .5, y + .5, w - 1, h - 1);
   }
 
   function draw(view, rect, placement, selectBox, placing) {
@@ -624,7 +475,11 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
         }
         drawMapEffects(view, false);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
+        // At half scale nearest sampling would keep only one parity of
+        // the checkerboard, losing the entire shade or turning it solid.
+        ctx.imageSmoothingEnabled = scale < 1;
         for (const {x, y, pair} of visibleChunks) chunkAt(pair.fog.canvas, x * chunkSize, y * chunkSize);
+        ctx.imageSmoothingEnabled = false;
         const line = Math.max(1, Math.round(ratio));
         const x0 = deviceX(x), y0 = deviceY(y);
         const x1 = deviceX(x + w), y1 = deviceY(y + h);
@@ -663,9 +518,9 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
         ctx.strokeRect(selectBox.x1, selectBox.y1, selectBox.x2 - selectBox.x1, selectBox.y2 - selectBox.y1);
       }
     }
-    drawMinimap(view);
+    mini.draw(view);
   }
 
   update(initialWorld);
-  return {update, draw};
+  return {update, draw, trackIcon:frames.trackIcon, get rescued() { return cycles.rescued; }};
 }

@@ -18,8 +18,9 @@ Build instructions:
    ```
 
 The public runtime `../play/tidewater_web.wasm` is built from this overlay
-with Rust 1.97.1. The browser reads spell icons, air shadows and map palettes
-at runtime from the installed package. The original pilot hash is superseded.
+with Rust 1.97.1. The overlay uses the pinned client's platform-independent
+`crates/client/src/minimap.rs` directly. Spell icons, air shadows, fog shapes,
+palettes and animated sprite indices come from the installed package at runtime.
 
 SHA-256 of the shipped WASM:
-`51ab3dbc3583493d505efbfc8b96368c8287a7b5cdbd8cf2f2c18690ec6d0d46`.
+`c4f16e6f2f0bcbb630b4adfd80def930628cb75c4410da40fca1889d7b5e406c`.

@@ -6,7 +6,8 @@ import {checkpointKey, createCheckpointStore} from './checkpoint-store.js';
 import {commandLabel, commandReason, currentLanguage, missionLabel, setLanguage, translate as t, unitLabel} from './localization.js';
 import {commandDescription} from './command-descriptions.js';
 import {createMusicLoop} from './music-loop.js';
-import {groupLimit, memberLimit, groupSelection, livingGroups, recallGroup} from './control-groups.js';
+import {miniTile} from './minimap.js';
+import {groupTaps, groupLimit, memberLimit, groupSelection, livingGroups, recallGroup} from './control-groups.js';
 import {createMusicFade} from './music-fade.js';
 
 const byId = id => document.getElementById(id);
@@ -368,7 +369,7 @@ function localPlayerColour(world) {
   return world.playerColour ?? world.units.find(unit => unit.owner === world.player)?.colour ?? world.player;
 }
 
-function artwork(meta, atlas) {
+function artwork(meta, atlas, trackIcon = canvas => canvas) {
   const colouredIcons = new Map();
   const make = (source, label, picture = atlas) => {
     const canvas = document.createElement('canvas');
@@ -385,7 +386,8 @@ function artwork(meta, atlas) {
   };
   function icon(id, colour, label = id) {
     const source = meta.icons[id];
-    if (!source || !meta.teamIcons?.[id]) return make(source, label);
+    if (!source) return make(source, label);
+    if (!meta.teamIcons?.[id]) return trackIcon(make(source, label), id);
     const shades = meta.teamColours[colour] ?? meta.teamColours[0];
     const key = `${id}:${colour ?? 0}`;
     if (!colouredIcons.has(key)) {
@@ -402,7 +404,7 @@ function artwork(meta, atlas) {
       colouredIcons.set(key, raster);
     }
     const raster = colouredIcons.get(key);
-    return make([0, 0, raster.width, raster.height], label, raster);
+    return trackIcon(make([0, 0, raster.width, raster.height], label, raster), id);
   }
   return {
     resource(name) { return make(meta.resources[name], name); },
@@ -803,7 +805,11 @@ async function start() {
   let outcomeShown = false;
   let groups = [];
   let drawnGroupCount = -1;
-  let lastGroupTap;
+  const taps = groupTaps((group, index) => {
+    if (!battleActive || modal.open || document.hidden || groups[index] !== group) return;
+    const target = recallGroup(group, adapter.world, adapter.view);
+    if (target && matchesSelection(target.ids)) adapter.centerOn(target.x, target.y, {clampBottom:false});
+  });
   let selectionKey = '';
   let commandGroup = null;
   let armed = null;
@@ -976,6 +982,7 @@ async function start() {
     const returnToStory = demoReturn;
     demoReturn = undefined;
     battleActive = false;
+    taps.reset();
     controls.cancel();
     clearTimeout(tickTimer);
     tickTimer = undefined;
@@ -1024,9 +1031,10 @@ async function start() {
       zoom:adapter.zoom,
     };
     const savedGroups = groups;
+    const rescued = renderer?.rescued;
     savingCheckpoint = adapter.checkpoint().then(bytes => {
       if (epoch !== checkpointEpoch) return;
-      checkpointWork = checkpointWork.then(() => checkpoints.write(key, bytes, camera, savedGroups)).catch(() => {});
+      checkpointWork = checkpointWork.then(() => checkpoints.write(key, bytes, camera, savedGroups, rescued)).catch(() => {});
       return checkpointWork;
     }).catch(() => {}).finally(() => { savingCheckpoint = undefined; });
     return savingCheckpoint;
@@ -1045,17 +1053,18 @@ async function start() {
     selectionKey = infoKey = panelKey = '';
     savedCamera = undefined;
     groups = [];
-    lastGroupTap = null;
+    taps.reset();
     ++checkpointEpoch;
     try {
       let mission = await adapter.run(command);
-      let restored = false;
+      let restored = false, rescued = false;
       if (resume && !directMode) {
         const saved = await checkpoints.read(checkpointKey(mission)).catch(() => null);
         if (saved) {
           try {
             mission = await adapter.run({op:'restoreCheckpoint', checkpoint:saved.bytes});
             savedCamera = saved.camera;
+            rescued = Boolean(saved.rescued);
             groups = livingGroups(saved.groups, mission);
             restored = true;
           } catch {
@@ -1064,13 +1073,15 @@ async function start() {
         }
       }
       const source = eraDirectory(mission);
-      const nextRenderer = createMapRenderer(game, minimap, mission, scheduleFrame);
-      art = await Promise.all([readJson(source + '/ui.json'), readImage(source + '/ui.webp')])
-        .then(([meta, picture]) => artwork(meta, picture)).catch(() => defaultArt);
+      const [nextRenderer, ui] = await Promise.all([
+        createMapRenderer(game, minimap, mission, scheduleFrame, rescued),
+        Promise.all([readJson(source + '/ui.json'), readImage(source + '/ui.webp')]).catch(() => null),
+      ]);
+      renderer = nextRenderer;
+      art = ui ? artwork(ui[0], ui[1], renderer.trackIcon) : defaultArt;
       for (const [field, element] of Object.entries(resourceValues)) {
         element.parentElement.firstChild.replaceWith(art.resource(field));
       }
-      renderer = await nextRenderer;
       if (!restored && !mission.demo) {
         await adapter.run({op:'speed', speed:7});
         if (mission.mission.campaign !== 'quick' && !setting('fog', true))
@@ -1171,6 +1182,7 @@ async function start() {
   }
 
   function showModal(title, content, actions, {layout = ''} = {}) {
+    taps.reset();
     controls.cancel();
     clearTimeout(tickTimer);
     tickTimer = undefined;
@@ -1785,7 +1797,7 @@ async function start() {
     }
     const title = groupCaption(removing ? 'Disband group {n}?' : 'Create group {n}?', index + 1);
     const hint = text(t(removing ? 'Only the shortcut will be removed.' :
-      'Tap a number to select the group. Double-tap to disband.'));
+      'Tap to select. Tap again after a pause to center. Double-tap to disband.'));
     showModal(title, [preview, hint], [
       [removing ? 'Disband' : 'Create', () => {
         // A pending step may have compacted the bar before the pause.
@@ -1802,7 +1814,8 @@ async function start() {
   function addGroup() {
     if (groups.length >= groupLimit || modal.open) return;
     audio.play('button');
-    lastGroupTap = notice = null;
+    taps.reset();
+    notice = null;
     const ids = groupSelection(adapter.world);
     const confirm = armed === 'add-group' && ids.length;
     if (ids.length) {
@@ -1815,26 +1828,32 @@ async function start() {
     if (confirm) confirmGroup(groups.length, ids, false);
   }
 
+  function matchesSelection(ids) {
+    const selected = adapter.world.selection;
+    return selected.length === ids.length && ids.every(id => selected.includes(id));
+  }
+
   function useGroup(index) {
     const group = groups[index];
     if (!group || modal.open) return;
-    const now = performance.now();
-    if (lastGroupTap?.group === group && lastGroupTap.index === index && now - lastGroupTap.time < 400) {
+    const target = recallGroup(group, adapter.world, adapter.view);
+    if (!target) return;
+    const action = taps.tap(group, index, matchesSelection(target.ids));
+    if (action === 'disband') {
       audio.play('button');
-      lastGroupTap = null;
       confirmGroup(index, group, true);
       return;
     }
-    const target = recallGroup(group, adapter.world, adapter.view);
-    if (!target) return;
-    lastGroupTap = {group, index, time:now};
     controls.cancel();
     commandGroup = aim = armed = placement = placementTile = notice = lastPortrait = null;
-    adapter.centerOn(target.x, target.y, {clampBottom:false});
     if (!target.ids.length) {
-      notice = {message:t('The group is inside a building or transport.'), until:now + 2200};
+      notice = {message:t('The group is inside a building or transport.'), until:performance.now() + 2200};
     }
-    adapter.send({op:'selectIds', ids:target.ids});
+    if (action === 'select') adapter.send({op:'selectIds', ids:target.ids});
+    else {
+      updateHud(adapter.world);
+      scheduleFrame();
+    }
   }
 
   function showCommands(world) {
@@ -1931,11 +1950,11 @@ async function start() {
   function minimapPoint(event) {
     const rect = minimap.getBoundingClientRect();
     const world = adapter.world;
-    const width = world.width * world.tileSize;
-    const height = world.height * world.tileSize;
+    const px = (event.clientX - rect.left - minimap.clientLeft) * 128 / minimap.clientWidth;
+    const py = (event.clientY - rect.top - minimap.clientTop) * 128 / minimap.clientHeight;
     return {
-      x: clamp((event.clientX - rect.left - minimap.clientLeft) / minimap.clientWidth * width, width - 1),
-      y: clamp((event.clientY - rect.top - minimap.clientTop) / minimap.clientHeight * height, height - 1),
+      x: (miniTile(px, world.width) + .5) * world.tileSize,
+      y: (miniTile(py, world.width) + .5) * world.tileSize,
     };
   }
 
@@ -1972,7 +1991,7 @@ async function start() {
     adapter.input.pinchZoom({...anchor, distance:100}, {...anchor, distance:100 * factor});
   }, {passive:false});
   window.addEventListener('pointerdown', event => {
-    if (!groupBar.contains(event.target)) lastGroupTap = null;
+    if (!groupBar.contains(event.target)) taps.cancelPair();
   }, true);
   window.addEventListener('keydown', event => {
     if (event.repeat || event.defaultPrevented || modal.open || demoReturn || !adapter.input.state().inputAllowed) return;
@@ -2051,7 +2070,9 @@ async function start() {
       lastSoundSample = soundSample;
       nextTick = nextTick === 0 ? time + duration : Math.max(time + 1, nextTick + cycles * duration);
       stepPending = true;
-      try { await adapter.run({op: 'step', cycles, soundElapsedMs}); } catch {}
+      const corner = adapter.view?.visibleGlobal;
+      const viewport = corner && [corner.x, corner.y].map(n => Math.floor(n / adapter.world.tileSize));
+      try { await adapter.run({op: 'step', cycles, soundElapsedMs, viewport}); } catch {}
       finally { stepPending = false; scheduleTick(); }
     }, nextTick ? Math.max(0, nextTick - performance.now()) : 0);
   }
@@ -2059,6 +2080,7 @@ async function start() {
   document.addEventListener('visibilitychange', () => {
     nextTick = 0;
     if (document.hidden) {
+      taps.reset();
       saveCheckpoint(true);
       clearTimeout(tickTimer);
       tickTimer = undefined;

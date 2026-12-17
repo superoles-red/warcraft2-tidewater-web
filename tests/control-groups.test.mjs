@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupSelection, livingGroups, recallGroup} from '../play/control-groups.js';
+import {groupSelection, groupTaps, livingGroups, recallGroup} from '../play/control-groups.js';
 import {sameUnits} from '../play/map-renderer.js';
 
 const unit = (id, extra) => ({id, x:32, y:64, width:32, height:32, hp:60, owner:1, ...extra});
@@ -49,4 +49,27 @@ test('a stationary unit repaints when an overlay, flight height or draw order ch
     {air:true}, {bob:1}, {flash:8}, {drawRank:12}]) {
     assert.equal(sameUnits([u], [{...u,...delta}]), false);
   }
+});
+
+test('first tap selects, the next isolated tap centers, double taps never center', async () => {
+  const calls = [], a = [1], b = [3];
+  const taps = groupTaps((group, index) => calls.push([group, index]), 10);
+  const wait = () => new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(taps.tap(a, 0, true, 0), 'select');
+  await wait();
+  assert.deepEqual(calls, []);
+  assert.equal(taps.tap(a, 0, true, 15), 'center');
+  await wait();
+  assert.deepEqual(calls, [[a,0]]);
+  assert.equal(taps.tap(a, 0, true, 50), 'select');
+  assert.equal(taps.tap(a, 0, true, 56), 'disband');
+  assert.equal(taps.tap(a, 0, true, 70), 'select');
+  assert.equal(taps.tap(a, 0, true, 96), 'center');
+  assert.equal(taps.tap(a, 0, true, 98), 'disband');
+  assert.equal(taps.tap(a, 0, true, 110), 'select');
+  assert.equal(taps.tap(b, 0, false, 112), 'select');
+  assert.equal(taps.tap(b, 0, true, 130), 'center');
+  taps.cancelPair();
+  await wait();
+  assert.equal(calls.length, 1);
 });

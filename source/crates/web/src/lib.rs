@@ -37,7 +37,15 @@ use campaign::{Campaign, Catalog, Mission};
 mod checkpoint;
 use checkpoint::Origin;
 
+mod colours;
 mod effects;
+// The pinned desktop client's minimap has no platform dependencies.
+// Share its sampling, fog, dot order, redraw clock and attack-mark logic.
+#[allow(dead_code)]
+#[path = "../../client/src/minimap.rs"]
+mod minimap;
+// A zero-width rectangle still covers one pixel on 96-tile maps.
+const NO_OUTLINE: (i32, i32) = (-1, -1);
 use effects::{EffectAnimations, MapEffect};
 
 mod panel;
@@ -89,6 +97,8 @@ enum Request {
     Hash,
     Step {
         cycles: u32,
+        #[serde(default)]
+        viewport: Option<[i32; 2]>,
         #[serde(default, rename = "soundElapsedMs")]
         sound_elapsed_ms: Option<u32>,
     },
@@ -349,8 +359,10 @@ struct Snapshot<'a> {
     overlays: Option<effects::Overlays>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     sheltered: Vec<(u32, i32, i32)>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    attacked: Vec<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    minimap_pixels: Option<&'a [u8]>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    owner_changed: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     remembered_buildings: Vec<RememberedBuilding>,
     selection: Vec<u32>,
@@ -414,6 +426,9 @@ pub struct Engine {
     effect_animations: EffectAnimations,
     sent_explored: Vec<u8>,
     sent_visible: Vec<u8>,
+    mini: Option<(tidewater_formats::tileset::Tileset, minimap::Minimap)>,
+    send_mini: bool,
+    viewport: (i32, i32),
 }
 
 impl Engine {
@@ -456,6 +471,9 @@ impl Engine {
             effect_animations,
             sent_explored: Vec::new(),
             sent_visible: Vec::new(),
+            mini: None,
+            send_mini: false,
+            viewport: (0, 0),
         })
     }
 
@@ -496,10 +514,14 @@ impl Engine {
             Request::Hash => hash = true,
             Request::Step {
                 cycles,
+                viewport,
                 sound_elapsed_ms,
             } => {
                 if !(1..=600).contains(&cycles) {
                     bail!("cycles must be between 1 and 600");
+                }
+                if let Some([x, y]) = viewport {
+                    self.viewport = (x.clamp(-256, 256), y.clamp(-256, 256));
                 }
                 if let Some(ms) = sound_elapsed_ms {
                     let elapsed = self.sound_remainder_ms.saturating_add(ms);
@@ -653,6 +675,7 @@ impl Engine {
 
     fn activate(&mut self, state: (World, u8, Mission), seed: u32) {
         (self.world, self.player, self.mission) = state;
+        self.mini = None;
         self.origin.map = self.mission.map_hash;
         self.origin.start = self.world.state_hash();
         self.speeds = tidewater_command_panel::stats::speeds(&self.world.scripts, &self.world.stats.0);
@@ -766,6 +789,7 @@ impl Engine {
             bail!("A finished battle cannot be continued");
         }
         self.world = world;
+        self.mini = None;
         self.carried = Carried::default();
         self.clock = None;
         self.reset_sound(seed);
@@ -792,6 +816,10 @@ impl Engine {
                 break;
             }
             self.world.step(&[]);
+            if let Some((tiles, map)) = &mut self.mini {
+                // The browser supplies the zoom-dependent outline over these indices.
+                self.send_mini |= map.cycle(&mut self.world, tiles, self.viewport, NO_OUTLINE, true);
+            }
             self.carried.update(&self.world);
         }
         if self
@@ -963,6 +991,34 @@ impl Engine {
             self.commands().actions(&self.text)
         };
         let effects = self.map_effects();
+        if self.mini.is_none() {
+            let tiles = self.install.tileset(self.mission.era)?;
+            let mut map = minimap::Minimap::new(u32::from(self.world.terrain.width));
+            // Preview while objectives pause the first cycle. Do not drain hit
+            // marks or advance the simulation's first redraw.
+            let (dots, _) = minimap::dots(&self.world);
+            map.redraw(
+                &tiles,
+                &minimap::Scene {
+                    megatiles: &self.world.terrain.tiles,
+                    height: u32::from(self.world.terrain.height),
+                    explored: self.world.vision.flags(Map::Explored),
+                    visible: self.world.vision.flags(Map::Visible),
+                    reveal: self.world.reveal_view(),
+                    terrain_on: true,
+                    local: self.player,
+                    demo: self.demo.is_some(),
+                    dots: &dots,
+                    view: (0, 0),
+                    view_tiles: NO_OUTLINE,
+                },
+            );
+            map.redraws = 0;
+            self.mini = Some((tiles, map));
+            self.send_mini = true;
+            self.viewport = (0, 0);
+        }
+        let (tiles, mini) = self.mini.as_ref().expect("initialised minimap");
         let world = &mut self.world;
         let player = &world.players[self.player as usize];
         let outcome = demo.is_none().then_some(player.result).flatten();
@@ -998,6 +1054,7 @@ impl Engine {
         terrain_changes.sort_unstable();
         terrain_changes.dedup();
 
+        let owner_changed = world.events.iter().any(|e| matches!(e, Event::OwnerChanged { .. }));
         let events = std::mem::take(&mut world.events)
             .into_iter()
             .filter_map(|event| event_view(event, self.player))
@@ -1014,11 +1071,6 @@ impl Engine {
                 ranks[usize::from(u.slot)] = rank;
             }
         }
-        let attacked = world
-            .units
-            .iter_mut()
-            .filter_map(|u| std::mem::take(&mut u.attack_mark.0).then_some(u.id.0))
-            .collect();
         let selection = world.selection(self.player);
         let passengers = match selection.as_slice() {
             [id] if demo.is_none() => transport_passengers(world, &self.text, self.player, *id),
@@ -1046,11 +1098,13 @@ impl Engine {
                     &mut self.install,
                     self.mission.era,
                     &world.terrain.tiles,
+                    tiles,
                 )?)
             } else {
                 None
             },
-            attacked,
+            minimap_pixels: (std::mem::take(&mut self.send_mini) || full).then_some(&mini.pixels),
+            owner_changed,
             // Temporarily absent workers and passengers still belong to their
             // groups. Give the camera the current carrier/site position.
             sheltered: world

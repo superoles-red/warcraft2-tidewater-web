@@ -17,6 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from build_pages import REVIEWED_WASM_SHA256, RUNTIME
+
 ROOT = Path(__file__).resolve().parent.parent
 
 SKIP_DIRS = {".git", "node_modules", "local", ".local", "test-results", "__pycache__"}
@@ -45,9 +47,13 @@ KNOWN_GAME_DATA_SHA256 = {
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_REPO_BYTES = 5 * 1024 * 1024
-# The first and current engine binaries both remain reachable in Git.
-# Keep the checkout limit and all per-blob checks unchanged.
-MAX_HISTORY_BYTES = MAX_REPO_BYTES + MAX_FILE_BYTES
+# Keep the checkout and per-blob limits. Each archived release adds space
+# for one engine binary. Restrict all such blobs to the reviewed builds.
+PREVIOUS_ENGINES = {
+    "615daf7ed619878a2dc18266468948cc85d6272634586d9b84e2f06f124050b3",
+    "51ab3dbc3583493d505efbfc8b96368c8287a7b5cdbd8cf2f2c18690ec6d0d46",
+}
+MAX_HISTORY_BYTES = MAX_REPO_BYTES + len(PREVIOUS_ENGINES) * MAX_FILE_BYTES
 
 violations = []
 checked_blobs = set()
@@ -81,6 +87,8 @@ def check_blob(relative, data):
         fail("file is too large (%d bytes): %s" % (size, relative))
         return
     digest = hashlib.sha256(data).hexdigest()
+    if relative == RUNTIME and digest not in PREVIOUS_ENGINES and digest != REVIEWED_WASM_SHA256:
+        fail("unreviewed engine binary: " + digest)
     known = KNOWN_GAME_DATA_SHA256.get(digest)
     if known:
         fail("known retail game archive (%s): %s" % (known, relative))

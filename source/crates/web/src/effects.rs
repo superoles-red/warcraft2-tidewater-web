@@ -194,6 +194,8 @@ pub(super) struct Overlays {
     palette: Vec<[u8; 3]>,
     charms: Vec<Vec<u8>>,
     shadow: Vec<u8>,
+    cycling: super::colours::Sheets,
+    fog: Vec<u8>,
     // Terrain cycles are [first palette entry, last entry, period].
     cycles: [[u8; 3]; 2],
     water: Vec<(u16, Vec<u8>)>,
@@ -204,9 +206,10 @@ impl Overlays {
         install: &mut tidewater_formats::install::Install,
         era: tidewater_formats::pud::Era,
         terrain: &[u16],
+        tiles: &tidewater_formats::tileset::Tileset,
     ) -> anyhow::Result<Self> {
         use tidewater_formats::{grp::Grp, pud::Era};
-        let tiles = install.tileset(era)?;
+
         let cycles = match era {
             Era::Forest => [[38, 47, 8], [48, 56, 12]],
             Era::Winter => [[40, 47, 10], [48, 54, 12]],
@@ -247,6 +250,12 @@ impl Overlays {
         Ok(Self {
             cycles,
             water,
+            cycling: super::colours::load(install, era)?,
+            fog: tiles
+                .minitiles
+                .get(..16 * 1024)
+                .ok_or_else(|| anyhow::anyhow!("Missing fog shapes"))?
+                .to_vec(),
             palette: tiles.palette.0.map(|c| c.map(|channel| channel & 0xfc)).to_vec(),
             charms: charms.frames.into_iter().map(|f| f.pixels).collect(),
             shadow: frame.pixels.clone(),

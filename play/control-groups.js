@@ -42,3 +42,35 @@ export function recallGroup(group, world, view) {
   }
   return {ids, x, y};
 }
+
+// An isolated first tap selects immediately. Only a repeated single tap
+// needs to wait for the double-tap window before the camera is moved.
+export function groupTaps(center, delay = 350) {
+  let selected, last, pending;
+  function cancelPair() {
+    clearTimeout(pending);
+    last = null;
+  }
+  function reset() {
+    cancelPair();
+    selected = null;
+  }
+  function tap(group, index, matches, now = performance.now()) {
+    if (last?.group === group && last.index === index && now - last.time < delay) {
+      reset();
+      return 'disband';
+    }
+    cancelPair();
+    last = {group, index, time:now};
+    if (selected === group && matches) {
+      pending = setTimeout(() => {
+        reset();
+        center(group, index);
+      }, delay);
+      return 'center';
+    }
+    selected = group;
+    return 'select';
+  }
+  return {tap, cancelPair, reset};
+}

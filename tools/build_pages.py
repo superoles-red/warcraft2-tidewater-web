@@ -15,7 +15,7 @@ PACKAGE_VERSIONS = 'game-package-versions.json'
 START = '// BEGIN GENERATED SHELL'
 END = '// END GENERATED SHELL'
 RUNTIME = 'play/tidewater_web.wasm'
-REVIEWED_WASM_SHA256 = '51ab3dbc3583493d505efbfc8b96368c8287a7b5cdbd8cf2f2c18690ec6d0d46'
+REVIEWED_WASM_SHA256 = 'c4f16e6f2f0bcbb630b4adfd80def930628cb75c4410da40fca1889d7b5e406c'
 ROOT_FILES = {
     'index.html', 'manifest.webmanifest', PACKAGE_PROFILE, PACKAGE_VERSIONS,
 }

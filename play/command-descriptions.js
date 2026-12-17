@@ -3,6 +3,11 @@
 // https://classic.battle.net/war2/strategy.shtml
 // https://ftp.war2.ru/war2/Info%20%26%20Media%20content/Documents/War2BNE_Manual_EN.pdf
 
+const runes = {
+  en: 'Up to five runes. Each deals 50 damage to friend or foe on land or at sea, even between flashes.',
+  ru: 'До пяти рун. Каждая наносит 50 урона своим и чужим на суше и на воде, даже между вспышками.',
+};
+
 const entries = {
   build: [
     [[58, 59], 'Provides four food, allowing you to train more units.',
@@ -167,8 +172,7 @@ const entries = {
       'Позволяет рыцарям смерти ускорять передвижение и действия цели.'],
     [[49], 'Lets death knights trade some of a unit’s health for temporary immunity to damage.',
       'Рыцари смерти жертвуют частью здоровья цели, чтобы ненадолго сделать её неуязвимой.'],
-    [[50], 'Lets ogre-mages lay explosive runes triggered by land units.',
-      'Огры-маги ставят взрывные руны, которые срабатывают под наземными юнитами.'],
+    [[50], runes.en, runes.ru],
     [[51], 'Lets death knights damage units and buildings in an area over time.',
       'Рыцари смерти постепенно наносят урон юнитам и строениям в выбранной области.'],
   ],
@@ -179,6 +183,7 @@ const catalog = Object.fromEntries(Object.entries(entries).map(([op, groups]) =>
 ]));
 
 export function commandDescription(command, language) {
-  const description = catalog[command?.op]?.get(command.kind);
+  const description = command?.op === 'target' && command.spell === 55
+    ? runes : catalog[command?.op]?.get(command.kind);
   return description?.[language] ?? description?.en ?? '';
 }

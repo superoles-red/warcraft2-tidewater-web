@@ -180,3 +180,74 @@ console.log('OK all four projectile impacts, damage and full repair');
   }
 }
 console.log('OK worker group during mining and four researched stat bonuses');
+
+// A rune stays armed between the glyph's short flashes, even after Continue.
+// Use the same line of travel for a ground unit, a dragon and a ship.
+{
+  const marks = w => (w.effects ?? []).filter(e => e.kind === 11);
+  for (const [kind, hp, left] of [[1,10,4], [41,150,5], [29,50,3], [3,0,4], [null,null,3]]) {
+    const units = kind ? [[18,12,kind]] : [[15,11,1], [16,12,1]];
+    let w = arena(true, [[9,12,13], ...units]);
+    const caster = w.units.find(u => u.kind === 13);
+    const target = w.units.find(u => u.tileX === 18);
+    for (let i = 0; i < 12; ++i) w = step(600);
+    assert.equal(at(w, caster).mana, 255);
+    const runes = select(caster).actions.find(a => a.spell === 55);
+    assert.equal(runes.manaCost, 200);
+    aim('spell', {x:15*32, y:12*32}, 55);
+    const frames = [];
+    for (let i = 0; i < 50; ++i) {
+      w = step();
+      const glyphs = marks(w);
+      if (!glyphs.length) continue;
+      if (!frames.length) {
+        const tiles = glyphs.map(e => [e.x >> 5, e.y >> 5]);
+        assert.deepEqual(tiles, [[15,12], ...(kind ? [[15,11],[16,12]] : []), [15,13],[14,12]]);
+        assert.equal(at(w, caster).mana, 255 - 40 * tiles.length);
+      }
+      frames.push(glyphs[0].frame);
+    }
+    assert.equal(frames.join(''), '3222110001122233');
+    assert.equal(marks(w).length, 0);
+    const checkpoint = request({op:'saveCheckpoint'});
+    if (target) {
+      request({op:'restoreCheckpoint', checkpoint});
+      select(target);
+      const dest = kind === 1 || kind === 3 ? 16 : 14;
+      request({op:'move', x:dest*32+16, y:12*32+16});
+      let exploded = false;
+      for (let i = 0; i < 210; i++) {
+        w = step();
+        exploded ||= !!w.effects?.some(e => e.kind === 23);
+      }
+      assert.equal(exploded, kind !== 41);
+      if (hp) {
+        assert.equal(at(w, target).tileX, dest);
+        assert.equal(at(w, target).hp, hp);
+      } else assert.ok(!at(w, target) || at(w, target).dying);
+    } else w = step(210);
+    assert.equal(marks(step(12)).length, left);
+    if (kind === 1) {
+      request({op:'restoreCheckpoint', checkpoint});
+      for (let i = 0; i < 4; ++i) step(530);
+      select(target);
+      request({op:'move', x:16*32+16, y:12*32+16});
+      w = step(200);
+      assert.equal(at(w, target).tileX, 16);
+      assert.equal(at(w, target).hp, target.hp);
+    }
+  }
+}
+console.log('OK rune cost, placement, flash, damage, air, sea, expiry and restore');
+
+{
+  const w = arena(false, [[12,12,0]]);
+  assert.equal(w.minimapPixels.length, 128 * 128);
+  assert.equal(w.overlays.fog.length, 16 * 1024);
+  assert.equal(step().minimapPixels.length, 128 * 128);
+  assert.equal(step(39).minimapPixels, undefined);
+  assert.ok(step().minimapPixels);
+  assert.equal(request({op:'step', cycles:4, viewport:[1,2]}).minimapPixels, undefined);
+  assert.ok(step().minimapPixels);
+}
+console.log('OK minimap redraw on launch, stationary and after a scroll');
