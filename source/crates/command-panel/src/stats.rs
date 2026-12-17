@@ -119,6 +119,32 @@ pub fn class(t: u8) -> Option<(Class, u8)> {
     })
 }
 
+/// Green numbers next to base armor, damage, range and sight (info panel).
+pub fn bonuses(t: u8, st: &UnitStats, levels: &[u8]) -> Option<[u8; 4]> {
+    let level = |i: usize| levels.get(i).copied().unwrap_or_default();
+    let (armor, weapon) = (u8::from(st.armor_upgradable), u8::from(st.weapons_upgradable));
+    let mut result = [2 * armor * level(2), 0, 0, 0];
+    match class(t)?.0 {
+        Class::Melee | Class::Tower => result[1] = 2 * weapon * level(1),
+        Class::Siege => result[1] = 15 * weapon * level(6),
+        Class::Archer => {
+            result[1] = weapon * level(0) + 3 * u8::from(t == 18 && level(10) > 0);
+            if matches!(t, 18 | 19) {
+                result[2] = u8::from(level(8) > 0);
+                if level(9) > 0 {
+                    result[3] = 9u8.saturating_sub(st.sight as u8);
+                }
+            }
+        }
+        Class::Sea | Class::Transport => {
+            result[0] = 5 * armor * level(4);
+            result[1] = 5 * weapon * level(3);
+        }
+        _ => return None,
+    }
+    (result != [0; 4]).then_some(result)
+}
+
 /// The level line's number: 1 plus the owner's levels for the class (spec "Level line").
 pub fn level(t: u8, st: &UnitStats, levels: &[u8], spells: u32) -> u32 {
     let (wu, au) = (st.weapons_upgradable as u32, st.armor_upgradable as u32);

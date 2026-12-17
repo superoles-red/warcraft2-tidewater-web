@@ -4,6 +4,16 @@ const key = 'tidewater-language';
 let language = 'en';
 let data;
 const russian = {
+  'Double-tap a portrait to control a building.':'Нажмите дважды на портрет нужного здания, чтобы управлять им.',
+  'Supply':'Запас еды', 'Used':'Занято',
+  'Control groups':'Группы', 'Group {n}':'Группа {n}', 'Create group':'Создать группу',
+  'Create group {n}?':'Создать группу {n}?', 'Disband group {n}?':'Распустить группу {n}?',
+  'Create':'Создать', 'Disband':'Распустить',
+  'Select your units or buildings first.':'Сначала выделите своих бойцов или здания.',
+  'Tap + again to save this selection as group {n}.':'Нажмите + ещё раз, чтобы сохранить выделение в группе {n}.',
+  'Tap a number to select the group. Double-tap to disband.':'Нажмите на цифру, чтобы перейти к группе и выделить её. Нажмите дважды, чтобы распустить.',
+  'Only the shortcut will be removed.':'Исчезнет только кнопка группы.',
+  'The group is inside a building or transport.':'Группа в здании или транспорте.',
   'Human Campaign':'Кампания людей', 'Orc Campaign':'Кампания орков',
   'Tides of Darkness':'Приливы Тьмы', 'Beyond the Dark Portal':'За Тёмным Порталом',
   '{total} missions':'{total} миссий', '{count} of {total} completed':'Пройдено {count} из {total}',

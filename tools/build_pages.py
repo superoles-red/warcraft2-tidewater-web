@@ -15,7 +15,7 @@ PACKAGE_VERSIONS = 'game-package-versions.json'
 START = '// BEGIN GENERATED SHELL'
 END = '// END GENERATED SHELL'
 RUNTIME = 'play/tidewater_web.wasm'
-PILOT_WASM_SHA256 = '615daf7ed619878a2dc18266468948cc85d6272634586d9b84e2f06f124050b3'
+REVIEWED_WASM_SHA256 = '51ab3dbc3583493d505efbfc8b96368c8287a7b5cdbd8cf2f2c18690ec6d0d46'
 ROOT_FILES = {
     'index.html', 'manifest.webmanifest', PACKAGE_PROFILE, PACKAGE_VERSIONS,
 }
@@ -84,8 +84,8 @@ def fingerprint_shell():
     if private_paths.intersection(files):
         raise ValueError('A local game file cannot be published')
     engine_hash = sha256(files[RUNTIME])
-    if engine_hash != PILOT_WASM_SHA256:
-        raise ValueError('WASM differs from the reviewed pilot: ' + engine_hash)
+    if engine_hash != REVIEWED_WASM_SHA256:
+        raise ValueError('WASM differs from the reviewed engine: ' + engine_hash)
     manifest = [
         (name, 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii'))
         for name, data in files.items()

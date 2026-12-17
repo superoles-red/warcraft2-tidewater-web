@@ -45,6 +45,9 @@ KNOWN_GAME_DATA_SHA256 = {
 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_REPO_BYTES = 5 * 1024 * 1024
+# The first and current engine binaries both remain reachable in Git.
+# Keep the checkout limit and all per-blob checks unchanged.
+MAX_HISTORY_BYTES = MAX_REPO_BYTES + MAX_FILE_BYTES
 
 violations = []
 checked_blobs = set()
@@ -149,7 +152,7 @@ def walk_history():
         blobs += 1
         data = git("cat-file", "blob", sha, binary=True)
         check_blob(relative or sha[:12], data)
-    if total > MAX_REPO_BYTES:
+    if total > MAX_HISTORY_BYTES:
         fail("all reachable blobs are too large: %d bytes" % total)
     return blobs, total
 

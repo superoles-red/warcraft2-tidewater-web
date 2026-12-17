@@ -36,7 +36,10 @@
     </header>
     <div id="hud-info">
       <aside id="selection" aria-label="Selected units" hidden></aside>
-      <canvas id="minimap" aria-label="Minimap" hidden></canvas>
+      <div id="map-panel">
+        <canvas id="minimap" aria-label="Minimap" hidden></canvas>
+        <div id="control-groups" role="group" aria-label="Control groups" hidden></div>
+      </div>
       <div id="command-area" hidden>
         <output id="command-detail" hidden></output>
         <div id="commands" aria-label="Commands"></div>

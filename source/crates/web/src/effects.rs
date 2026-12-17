@@ -37,7 +37,7 @@ impl EffectAnimations {
                     return None;
                 }
                 let (column, mirrored) = facing(effect);
-                let base = self.0.get(effect.kind as usize)?.frame(age, effect.fx);
+                let base = self.0.get(effect.kind as usize)?.frame(age, effect);
                 Some(MapEffect {
                     kind: effect.kind,
                     x: effect.pos.0,
@@ -86,9 +86,9 @@ impl Animation {
         let start = start?;
         let single_pass = matches!(kind, 0x08 | 0x09 | 0x0b | 0x15..=0x17 | 0x19..=0x1a | 0x1c);
         let flight = Track::read(scripts, scripts.missile_animation(kind, 1)?, start, single_pass)?;
-        // Blizzard shards remain in their slots for a four-cycle landing
-        // animation. Other impacts use separate effect slots and sheets.
-        let landing = if kind == 0x05 {
+        // These shots and Blizzard shards play entry 2 in the missile's
+        // own slot. Other impacts spawn separate effects.
+        let landing = if matches!(kind, 0x00 | 0x05 | 0x0a | 0x0d | 0x1b) {
             Track::read(scripts, scripts.missile_animation(kind, 2)?, start, true)?
         } else {
             Track::default()
@@ -96,12 +96,18 @@ impl Animation {
         Some(Self { start, flight, landing })
     }
 
-    fn frame(&self, age: u16, state: Fx) -> u8 {
+    fn frame(&self, age: u16, effect: &Missile) -> u8 {
         if let Fx::Shard {
             landed: landed @ 1..=4, ..
-        } = state
+        } = effect.fx
         {
             return self.landing.frame(usize::from(4 - landed)).unwrap_or(self.start);
+        }
+        if matches!(effect.fx, Fx::Shot { .. })
+            && age > effect.flight
+            && let Some(frame) = self.landing.frame(usize::from(age - effect.flight - 1))
+        {
+            return frame;
         }
         age.checked_sub(1)
             .and_then(|elapsed| self.flight.frame(usize::from(elapsed)))
@@ -178,5 +184,122 @@ impl Cursor {
             }
         }
         None
+    }
+}
+
+/// Small sheets absent from the prepacked web atlases. Decode only on map
+/// load, from the same installation as the simulation. Index 0 is clear.
+#[derive(Serialize)]
+pub(super) struct Overlays {
+    palette: Vec<[u8; 3]>,
+    charms: Vec<Vec<u8>>,
+    shadow: Vec<u8>,
+    // Terrain cycles are [first palette entry, last entry, period].
+    cycles: [[u8; 3]; 2],
+    water: Vec<(u16, Vec<u8>)>,
+}
+
+impl Overlays {
+    pub(super) fn load(
+        install: &mut tidewater_formats::install::Install,
+        era: tidewater_formats::pud::Era,
+        terrain: &[u16],
+    ) -> anyhow::Result<Self> {
+        use tidewater_formats::{grp::Grp, pud::Era};
+        let tiles = install.tileset(era)?;
+        let cycles = match era {
+            Era::Forest => [[38, 47, 8], [48, 56, 12]],
+            Era::Winter => [[40, 47, 10], [48, 54, 12]],
+            Era::Wasteland => [[38, 47, 12], [64, 70, 8]],
+            Era::Swamp => [[38, 47, 12], [88, 95, 8]],
+        };
+        // Different animated indices can initially have identical RGB values.
+        // Keep the original indices for each distinct water/shore tile in use.
+        let mut used = vec![false; tiles.megatiles.len()];
+        let mut water = Vec::new();
+        for &id in terrain {
+            let Some(seen) = used.get_mut(usize::from(id)) else {
+                continue;
+            };
+            if std::mem::replace(seen, true) {
+                continue;
+            }
+            let mut pixels = vec![0; 32 * 32];
+            tiles.draw_megatile(usize::from(id), &mut pixels, 32);
+            if pixels
+                .iter()
+                .any(|p| cycles.iter().any(|[first, last, _]| first <= p && p <= last))
+            {
+                water.push((id, pixels));
+            }
+        }
+        let charms = Grp::parse_uncompressed(&install.read(r"Art\Unit\Other\charms.grp")?)?;
+        let shadow = Grp::parse(&install.read(r"Art\Unit\Other\shadow.grp")?)?;
+        let frame = shadow
+            .frames
+            .get(2)
+            .ok_or_else(|| anyhow::anyhow!("Missing air shadow"))?;
+        anyhow::ensure!(frame.pixels.len() == 23 * 23, "Unexpected shadow size");
+        anyhow::ensure!(
+            charms.frames.len() == 5 && charms.frames.iter().all(|f| f.pixels.len() == 16 * 16),
+            "Unexpected spell icons"
+        );
+        Ok(Self {
+            cycles,
+            water,
+            palette: tiles.palette.0.map(|c| c.map(|channel| channel & 0xfc)).to_vec(),
+            charms: charms.frames.into_iter().map(|f| f.pixels).collect(),
+            shadow: frame.pixels.clone(),
+        })
+    }
+}
+
+fn fire_sheet(hp: u16, maximum: u16) -> Option<(usize, u8)> {
+    if hp < maximum / 2 {
+        Some((0x14, 10))
+    } else if u32::from(hp) < 3 * u32::from(maximum) / 4 {
+        Some((0x13, 6))
+    } else {
+        None
+    }
+}
+
+impl EffectAnimations {
+    /// The two permanent missiles share a clock across all buildings. Keep
+    /// that clock at full tick precision even in battles over 65535 cycles.
+    pub(super) fn fire(&self, u: &tidewater_sim::Unit, maximum: u16, tick: u32) -> Option<(usize, u8)> {
+        if !u.building || u.construction.is_some() || u.dying || u.hp == 0 {
+            return None;
+        }
+        let (kind, frames) = fire_sheet(u.hp, maximum)?;
+        let animation = &self.0[kind];
+        let frame = animation.flight.frame(tick as usize).unwrap_or(animation.start);
+        Some((kind, (frame + u.variation) % frames))
+    }
+}
+
+pub(super) fn charms(u: &tidewater_sim::Unit) -> u8 {
+    if u.building {
+        return 0;
+    }
+    u8::from(u.bloodlust > 0)
+        | (u8::from(u.haste > 0) << 1)
+        | (u8::from(u.haste < 0) << 2)
+        | (u8::from(u.invisibility > 0) << 3)
+        | (u8::from(u.unholy_armor > 0) << 4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fire_thresholds_are_strict_and_round_down() {
+        assert_eq!(fire_sheet(900, 1200), None);
+        assert_eq!(fire_sheet(899, 1200), Some((19, 6)));
+        assert_eq!(fire_sheet(600, 1200), Some((19, 6)));
+        assert_eq!(fire_sheet(599, 1200), Some((20, 10)));
+        assert_eq!(fire_sheet(4, 9), Some((19, 6)));
+        assert_eq!(fire_sheet(0, 0), None);
     }
 }

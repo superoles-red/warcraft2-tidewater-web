@@ -216,11 +216,24 @@ struct UnitView<'a> {
     facing: u8,
     frame: u16,
     mirrored: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fire: Option<(usize, u8)>,
+    draw_rank: usize,
+    #[serde(skip_serializing_if = "is_zero")]
+    charms: u8,
+    #[serde(skip_serializing_if = "is_zero")]
+    bob: u8,
+    #[serde(skip_serializing_if = "is_zero")]
+    flash: u8,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    air: bool,
     sprite: String,
     minimap: bool,
     dying: bool,
     order: &'static str,
-    armor: u8,
+    armor: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bonuses: Option<[u8; 4]>,
     damage: [u8; 2],
     damage_range: [u32; 2],
     display_speed: u8,
@@ -332,6 +345,12 @@ struct Snapshot<'a> {
     tile_size: i32,
     resources: Resources,
     units: Vec<UnitView<'a>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    overlays: Option<effects::Overlays>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sheltered: Vec<(u32, i32, i32)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    attacked: Vec<u32>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     remembered_buildings: Vec<RememberedBuilding>,
     selection: Vec<u32>,
@@ -987,6 +1006,19 @@ impl Engine {
             .into_iter()
             .filter_map(|cue| sound_view(&mut self.sound, cue))
             .collect();
+        // Keep slot order for hit testing, the initial camera and selection.
+        // Rendering alone follows the stable vertical list (including remains).
+        let mut ranks = vec![0; world.slots.count()];
+        for (rank, id) in world.draw_list().iter().enumerate() {
+            if let Some(u) = world.unit(*id) {
+                ranks[usize::from(u.slot)] = rank;
+            }
+        }
+        let attacked = world
+            .units
+            .iter_mut()
+            .filter_map(|u| std::mem::take(&mut u.attack_mark.0).then_some(u.id.0))
+            .collect();
         let selection = world.selection(self.player);
         let passengers = match selection.as_slice() {
             [id] if demo.is_none() => transport_passengers(world, &self.text, self.player, *id),
@@ -1009,6 +1041,32 @@ impl Engine {
                 food_used: world.food_used(self.player),
                 food_supply: world.food_supply(self.player),
             },
+            overlays: if full {
+                Some(effects::Overlays::load(
+                    &mut self.install,
+                    self.mission.era,
+                    &world.terrain.tiles,
+                )?)
+            } else {
+                None
+            },
+            attacked,
+            // Temporarily absent workers and passengers still belong to their
+            // groups. Give the camera the current carrier/site position.
+            sheltered: world
+                .units
+                .iter()
+                .filter(|u| u.owner == self.player && u.inside && !u.dying && !u.removing)
+                .map(|u| {
+                    let host = match u.order {
+                        Order::Inside { building } | Order::InsideSite { building } => building,
+                        Order::Aboard { transport } => Some(transport),
+                        _ => None,
+                    };
+                    let (x, y) = host.and_then(|id| world.unit(id)).unwrap_or(u).centre_px();
+                    (u.id.0, x, y)
+                })
+                .collect(),
             units: world
                 .units
                 .iter()
@@ -1017,7 +1075,12 @@ impl Engine {
                         && !unit.removing
                         && (demo.is_some() || unit.owner == self.player || world.visible_to(self.player, unit.id))
                 })
-                .map(|unit| unit_view(world, unit, &self.text, &self.speeds, &self.carried, self.player))
+                .map(|unit| {
+                    let mut view = unit_view(world, unit, &self.text, &self.speeds, &self.carried, self.player);
+                    view.draw_rank = ranks[usize::from(unit.slot)];
+                    view.fire = self.effect_animations.fire(unit, view.max_hp, world.tick);
+                    view
+                })
                 .collect(),
             remembered_buildings: if demo.is_some() {
                 Vec::new()
@@ -1133,6 +1196,10 @@ fn remembered_buildings(world: &World, player: u8) -> Vec<RememberedBuilding> {
     copies.chain(hidden).collect()
 }
 
+fn is_zero(value: &u8) -> bool {
+    *value == 0
+}
+
 fn unit_view<'a>(
     world: &World,
     unit: &Unit,
@@ -1192,11 +1259,23 @@ fn unit_view<'a>(
         facing,
         frame: u16::from(frame) + u16::from(offset),
         mirrored,
+        draw_rank: 0,
+        fire: None,
+        charms: effects::charms(unit),
+        bob: unit.bob.value,
+        air: unit.layer == Layer::Air,
+        flash: if unit.dying { 0 } else { unit.flash.0 },
         sprite: format!("unit-{}-{}.png", unit.picture(), unit.owner),
         minimap: world.on_minimap(unit),
         dying: unit.dying,
         order: order_name(unit),
-        armor: stats.armor,
+        armor: (stats.armor_upgradable || !matches!(info::class(unit.kind), Some((info::Class::Sea, _))))
+            .then_some(stats.armor),
+        bonuses: if unit.owner == player {
+            info::bonuses(unit.kind, stats, &owner.levels)
+        } else {
+            None
+        },
         damage: [stats.basic_damage, stats.piercing_damage],
         damage_range: [minimum, maximum],
         display_speed: speeds.get(usize::from(unit.kind)).copied().unwrap_or(0),

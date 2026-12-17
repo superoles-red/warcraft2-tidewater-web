@@ -17,10 +17,9 @@ Build instructions:
    cargo build --locked --release -p tidewater-web --target wasm32-unknown-unknown
    ```
 
-The release ships the gameplay pilot's tested WebAssembly binary as
-`../play/tidewater_web.wasm`, unchanged from pilot revision
-`e746e32`. The matching Rust overlay and binary last changed together in
-pilot revision `7b1bba5ce1ec2ddd91b032d8f418acb11ec242b3`.
+The public runtime `../play/tidewater_web.wasm` is built from this overlay
+with Rust 1.97.1. The browser reads spell icons, air shadows and map palettes
+at runtime from the installed package. The original pilot hash is superseded.
 
 SHA-256 of the shipped WASM:
-`615daf7ed619878a2dc18266468948cc85d6272634586d9b84e2f06f124050b3`.
+`51ab3dbc3583493d505efbfc8b96368c8287a7b5cdbd8cf2f2c18690ec6d0d46`.

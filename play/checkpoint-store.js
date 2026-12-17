@@ -50,9 +50,9 @@ export function createCheckpointStore() {
     return value;
   }
 
-  async function write(key, bytes, camera) {
+  async function write(key, bytes, camera, groups) {
     if (!key || !(bytes instanceof Uint8Array) || !bytes.length || bytes.length > maxBytes) return;
-    await run('readwrite', store => store.put({key, bytes, camera}, slot));
+    await run('readwrite', store => store.put({key, bytes, camera, groups}, slot));
   }
 
   const clear = () => run('readwrite', store => store.delete(slot));

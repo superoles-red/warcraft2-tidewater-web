@@ -1,3 +1,4 @@
+import {createCycles} from './palette-cycles.js';
 import {createChunkCache} from './chunk-cache.js';
 
 export async function readJson(path) {
@@ -38,11 +39,30 @@ export function eraDirectory(world) {
   return './art/eras/' + (era === 'summer' ? 'forest' : era);
 }
 
-function sameUnits(previous, next) {
+function indexedSprite(indices, size, palette) {
+  const {canvas, ctx} = surface(size, size);
+  const pixels = ctx.createImageData(size, size);
+  indices.forEach((colour, index) => {
+    if (!colour) return;
+    pixels.data.set(palette[colour], index * 4);
+    pixels.data[index * 4 + 3] = 255;
+  });
+  ctx.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
+const charmOffsets = [0, 16, 16, 32, 48];
+const fireLift = [0, 0, 24, 20, 26];
+const playerDots = [208, 1, 216, 220, 224, 228, 255, 2];
+
+export function sameUnits(previous, next) {
   if (previous === next) return true;
   return previous.length === next.length && next.every((unit, index) => {
     const old = previous[index];
     return old.id === unit.id && old.x === unit.x && old.y === unit.y &&
+      old.drawRank === unit.drawRank && old.bob === unit.bob && old.air === unit.air &&
+      old.charms === unit.charms && old.flash === unit.flash &&
+      old.fire?.[0] === unit.fire?.[0] && old.fire?.[1] === unit.fire?.[1] &&
       old.frame === unit.frame && old.picture === unit.picture &&
       old.colour === unit.colour && old.owner === unit.owner && old.allied === unit.allied &&
       old.width === unit.width && old.height === unit.height &&
@@ -69,6 +89,15 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     readJson('./art/effects.json'),
     readImage((source.endsWith('/forest') ? './art' : source) + '/effects.webp'),
   ]);
+  const {palette, charms, shadow} = initialWorld.overlays;
+  const icons = charms.map(frame => indexedSprite(frame, 16, palette));
+  const airShadow = indexedSprite(shadow, 23, palette);
+  const colours = palette.map(rgb => 'rgb(' + rgb.join(',') + ')');
+  const attacked = new Map();
+  const cycles = createCycles(initialWorld.overlays.cycles, root.endsWith('/winter'));
+  const water = new Map(initialWorld.overlays.water.map(([id, pixels]) =>
+    [id, {indices:Uint8Array.from(pixels), revision:-1}]));
+  let tide = 0;
   const tile = initialWorld.tileSize;
   const minimapSize = 128;
   const mapWidth = initialWorld.width, mapHeight = initialWorld.height;
@@ -96,12 +125,16 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
   const alliedSelection = atlas.mapColours.alliedSelection ? mapColour('alliedSelection') : otherSelection;
   const placingBuilding = mapColour('placingBuilding');
   const buildableTile = placementStamp(tile, mapColour('buildableTile'));
-  const blockedTile = placementStamp(tile, mapColour('blockedTile'));
+  const blockedTiles = [
+    [77,60,60], [89,65,65], [97,69,69], [109,69,69], [121,69,69], [134,69,69],
+    [146,69,69], [158,65,65], [170,60,60], [182,56,56], [195,48,48], [207,40,40],
+    [219,28,28], [231,20,20], [243,8,8], [255,0,0],
+  ].map(rgb => placementStamp(tile, 'rgb(' + rgb.join(',') + ')'));
   const spritePages = new Map();
   const teamFrames = new Map();
   const pageNames = atlas.pages || [atlas.image || 'sprites.webp'];
   let world = initialWorld;
-  let unitOrder;
+  let unitOrder, miniOrder;
   let rememberedBuildings = initialWorld.rememberedBuildings ?? noBuildings;
   let painted;
   let miniPainted;
@@ -131,8 +164,7 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     const meta = carried || atlas.sprites[unit.picture];
     if (!meta) return null;
     const frames = meta.frames ?? meta.colours?.[unit.colour] ?? Object.values(meta.colours || {})[0];
-    const frame = frames?.[unit.frame];
-    const rectangle = frame?.[2] > 0 && frame?.[3] > 0 ? frame : frames?.[0];
+    const rectangle = frames?.[unit.frame];
     if (!rectangle || rectangle[2] <= 0 || rectangle[3] <= 0) return null;
     return {rectangle, size: meta.size, page: rectangle[6] ?? 0,
       keyed: meta.frames != null && rectangle[7] !== 0};
@@ -205,8 +237,38 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     }
   }
 
+  // A shore tile often occurs hundreds of times. Recolour each distinct
+  // pattern at most once per turn, only when its chunk is visible.
+  function waterImage(pattern) {
+    if (pattern.revision === tide) return pattern.canvas;
+    if (!pattern.canvas) {
+      Object.assign(pattern, surface(tile, tile));
+      pattern.image = pattern.ctx.createImageData(tile, tile);
+    }
+    const rgba = pattern.image.data;
+    for (let i = 0; i < pattern.indices.length; ++i) {
+      const rgb = palette[cycles.indices[pattern.indices[i]]];
+      rgba[i * 4] = rgb[0];
+      rgba[i * 4 + 1] = rgb[1];
+      rgba[i * 4 + 2] = rgb[2];
+      rgba[i * 4 + 3] = 255;
+    }
+    pattern.ctx.putImageData(pattern.image, 0, 0);
+    pattern.revision = tide;
+    return pattern.canvas;
+  }
+
   function paintTile(chunk, i, localX, localY, terrain, vision) {
-    if (terrain) paintTerrain(chunk.terrain.ctx, i, localX, localY);
+    if (terrain) {
+      const pattern = cells && water.get(cells[i]);
+      if (pattern) {
+        chunk.water.set(i, {pattern, localX, localY});
+        chunk.terrain.ctx.drawImage(waterImage(pattern), localX, localY);
+      } else {
+        chunk.water.delete(i);
+        paintTerrain(chunk.terrain.ctx, i, localX, localY);
+      }
+    }
     if (vision) {
       const fog = fogForTile(i);
       chunk.fog.ctx.clearRect(localX, localY, tile, tile);
@@ -244,6 +306,8 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     const h = Math.min(chunkTiles, mapHeight - cy * chunkTiles);
     const reusable = spare && spare.terrain.canvas.width === w * tile && spare.terrain.canvas.height === h * tile;
     const result = reusable ? spare : {terrain: surface(w * tile, h * tile), fog: surface(w * tile, h * tile)};
+    result.water = new Map();
+    result.tide = tide;
     if (reusable) result.terrain.ctx.clearRect(0, 0, w * tile, h * tile);
     for (let j = 0; j < h; ++j) {
       for (let i = 0; i < w; ++i) {
@@ -298,10 +362,46 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     return previous === next || (previous.length === next.length && next.every((unit, index) => {
       const old = previous[index];
       if (old.minimap === false || unit.minimap === false) return old.minimap === unit.minimap;
-      return (old.tileX ?? old.x / tile) === (unit.tileX ?? unit.x / tile) &&
+      return old.id === unit.id && (old.tileX ?? old.x / tile) === (unit.tileX ?? unit.x / tile) &&
         (old.tileY ?? old.y / tile) === (unit.tileY ?? unit.y / tile) &&
-        old.width === unit.width && old.height === unit.height && old.owner === unit.owner;
+        old.width === unit.width && old.height === unit.height && old.owner === unit.owner &&
+        old.colour === unit.colour && old.kind === unit.kind;
     }));
+  }
+
+  function updateAttackMarks(state) {
+    // Keep a hit visible for one classic minimap refresh period. The touch
+    // minimap follows the camera more frequently, so panning mustn't clear it.
+    for (const id of state.attacked ?? []) {
+      attacked.set(id, state.tick + 40);
+      ++miniRevision;
+    }
+    for (const [id, until] of attacked) {
+      if (until <= state.tick) {
+        attacked.delete(id);
+        ++miniRevision;
+      }
+    }
+  }
+
+  function drawFire(unit) {
+    const [kind, index] = unit.fire;
+    const sheet = effectAtlas[kind];
+    const [sx, sy, w, h, ox, oy] = sheet.frames[index];
+    const x = unit.x + (unit.width - sheet.size[0]) / 2 + ox;
+    const y = unit.y + (unit.height - sheet.size[1]) / 2 + oy - (fireLift[unit.height / tile] ?? 0);
+    ctx.drawImage(effectImage, sx, sy, w, h, x, y, w, h);
+  }
+
+  function drawCharms(unit, left, top, right, bottom) {
+    const corner = unit.x + unit.width / 2 - Math.floor(unit.boxWidth / 2) - 1;
+    const y = unit.y + unit.height / 2 - Math.floor(unit.boxHeight / 2) - 1;
+    for (let frame = 0; frame < icons.length; frame++) {
+      if (!(unit.charms & (1 << frame))) continue;
+      const x = corner + charmOffsets[frame];
+      if (x >= left && y >= top && x + 20 <= right && y + 20 <= bottom)
+        ctx.drawImage(icons[frame], x, y);
+    }
   }
 
   function drawMapEffects(view, groundMarkers) {
@@ -328,21 +428,32 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     }
   }
 
-  function update(state) {
+  function update(state, elapsed = 0, placing = false) {
     const previousRevision = paintRevision;
     const previousMini = miniRevision;
+    const turn = cycles.advance(elapsed, placing);
+    if (turn.water && water.size) {
+      ++tide;
+      ++paintRevision;
+    }
+    if (turn.blocked) ++paintRevision;
+    if (turn.attack && attacked.size) ++miniRevision;
     updateMapEffects(state);
+    updateAttackMarks(state);
     const terrainChanged = applyTerrain(state);
     const visionChanged = updateFog(state);
     const remembered = state.rememberedBuildings ?? noBuildings;
     if (!unitOrder || terrainChanged || visionChanged || world.player !== state.player ||
-        !sameMarkers(world.units, state.units) || !sameMarkers(rememberedBuildings, remembered)) ++miniRevision;
+        !sameMarkers(world.units, state.units) || !sameMarkers(rememberedBuildings, remembered)) {
+      ++miniRevision;
+      miniOrder = [...state.units].sort((a, b) => b.owner - a.owner || b.id - a.id);
+    }
     if (!sameUnits(rememberedBuildings, remembered)) ++paintRevision;
     rememberedBuildings = remembered;
     if (!unitOrder || !sameUnits(world.units, state.units) ||
         world.selection.join(',') !== state.selection.join(',') || terrainChanged || visionChanged) {
       ++paintRevision;
-      unitOrder = [...state.units].sort((a, b) => Number(b.building) - Number(a.building) || a.y - b.y);
+      unitOrder = [...state.units].sort((a, b) => Number(!!a.air) - Number(!!b.air) || a.drawRank - b.drawRank);
     }
     world = state;
     return paintRevision !== previousRevision || miniRevision !== previousMini;
@@ -380,7 +491,7 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     const [picture, sx, sy] = tileColours(image, frame, unit);
     const [, , w, h, offsetX, offsetY] = frame.rectangle;
     const x = unit.x + unit.width / 2;
-    const y = Math.round(unit.y + (unit.height - frame.size[1]) / 2 + offsetY);
+    const y = unit.y + unit.height / 2 - Math.floor(frame.size[1] / 2) + offsetY - (unit.bob ?? 0);
     if (unit.mirrored) {
       ctx.save();
       ctx.translate(Math.round(x + frame.size[0] / 2 - offsetX), y);
@@ -405,15 +516,18 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
     miniContext.imageSmoothingEnabled = false;
     miniContext.clearRect(0, 0, mapScale, mapScale);
     miniContext.drawImage(miniTerrain.canvas, 0, 0);
-    for (const layer of [rememberedBuildings, world.units]) {
+    for (const layer of [rememberedBuildings, miniOrder]) {
       for (const unit of layer) {
         if (unit.minimap === false) continue;
-        miniContext.fillStyle = unit.owner === world.player ? '#2aff05' : unit.owner === 15 ? '#d4c66e' : '#ef3324';
+        const kind = unit.kind ?? unit.picture;
+        miniContext.fillStyle = kind === 93 ? colours[0] : kind === 57 ? colours[247] :
+          attacked.has(unit.id) ? cycles.mark :
+          !world.demo && unit.colour === world.playerColour ? colours[250] : colours[playerDots[unit.colour] ?? 251];
         miniContext.fillRect(
           Math.floor((unit.tileX ?? unit.x / tile) * mapScale / mapWidth),
           Math.floor((unit.tileY ?? unit.y / tile) * mapScale / mapHeight),
-          Math.max(1, Math.round(unit.width * mapScale / width)),
-          Math.max(1, Math.round(unit.height * mapScale / height)),
+          Math.max(2, Math.floor(unit.width * mapScale / width)),
+          Math.max(2, Math.floor(unit.height * mapScale / height)),
         );
       }
     }
@@ -454,7 +568,15 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
         const visibleChunks = chunks.visible(Math.floor(x / chunkSize), Math.floor(y / chunkSize),
           Math.min(chunkColumns, Math.ceil(right / chunkSize)), Math.min(chunkRows, Math.ceil(bottom / chunkSize)));
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        for (const {x, y, pair} of visibleChunks) chunkAt(pair.terrain.canvas, x * chunkSize, y * chunkSize);
+        for (const {x, y, pair} of visibleChunks) {
+          if (pair.tide !== tide) {
+            for (const {pattern, localX, localY} of pair.water.values()) {
+              pair.terrain.ctx.drawImage(waterImage(pattern), localX, localY);
+            }
+            pair.tide = tide;
+          }
+          chunkAt(pair.terrain.canvas, x * chunkSize, y * chunkSize);
+        }
         ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
         const selected = new Set(world.selection);
         const onScreen = unit => unit.x + unit.width >= left - 64 && unit.x <= right + 64 &&
@@ -479,15 +601,26 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
         for (const unit of rememberedBuildings) {
           if (onScreen(unit)) drawUnit(unit);
         }
+        // Building pictures are behind every unit. Their outlines and fires
+        // share the ground pass, followed by the entire air pass.
+        for (const unit of unitOrder) {
+          if (unit.building && onScreen(unit)) drawUnit(unit);
+        }
         for (const unit of unitOrder) {
           if (!onScreen(unit)) continue;
+          if (unit.air) {
+            ctx.drawImage(airShadow, unit.x + unit.width / 2 - 11,
+              unit.y + unit.height / 2 + 42 + (unit.bob ?? 0) - 11);
+          }
           const owned = unit.owner === world.player;
-          if (selected.has(unit.id)) {
+          if (unit.flash ? (unit.flash & 8) : selected.has(unit.id)) {
             drawSelection(unit, owned ? ownSelection : unit.allied ? alliedSelection : otherSelection);
-          } else if (placing && owned && unit.building && unit.hp > 0 && !unit.dying) {
+          } else if (!unit.flash && placing && owned && unit.building && unit.hp > 0 && !unit.dying) {
             drawSelection(unit, placingBuilding);
           }
-          drawUnit(unit);
+          if (!unit.building) drawUnit(unit);
+          if (unit.fire) drawFire(unit);
+          if (unit.charms) drawCharms(unit, left, top, right, bottom);
         }
         drawMapEffects(view, false);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -519,7 +652,7 @@ export async function createMapRenderer(game, minimap, initialWorld, invalidate 
           for (let i = 0; i < placement.width; ++i) {
             const blocked = placement.blocked?.[j * placement.width + i] ?? !placement.valid;
             const cx = (placement.x + i) * tile, cy = (placement.y + j) * tile;
-            ctx.drawImage(blocked ? blockedTile : buildableTile, cx, cy);
+            ctx.drawImage(blocked ? blockedTiles[cycles.pulse] : buildableTile, cx, cy);
           }
         }
       }

@@ -6,18 +6,19 @@ import {checkpointKey, createCheckpointStore} from './checkpoint-store.js';
 import {commandLabel, commandReason, currentLanguage, missionLabel, setLanguage, translate as t, unitLabel} from './localization.js';
 import {commandDescription} from './command-descriptions.js';
 import {createMusicLoop} from './music-loop.js';
+import {groupLimit, memberLimit, groupSelection, livingGroups, recallGroup} from './control-groups.js';
 import {createMusicFade} from './music-fade.js';
 
 const byId = id => document.getElementById(id);
 const game = byId('game');
 const minimap = byId('minimap');
+const groupBar = byId('control-groups');
 const selection = byId('selection');
 const commands = byId('commands');
 const detail = byId('command-detail');
 const modal = byId('modal');
 const cancelGlyph = 91;
 const tickMs = 40;
-const maxPartySize = 9;
 const checkpointUpdates = new Set([
   'smart','move','target','build','train','upgrade','research','cancel','returnGoods','cast','unload','unloadOne','fog','speed',
 ]);
@@ -213,11 +214,19 @@ function createInterface({
       send({op:'selectIds', ids:[id]});
       return true;
     }
+    // Two taps can extend a building-only selection as well. A worker's
+    // double-tap on a building must still issue its normal smart order.
+    if (leader.building && leader.owner === world.player && priorSelection.length &&
+        priorSelection.every(id => world.units.some(u => u.id === id && u.building && u.owner === world.player))) {
+      const ids = [...new Set([...priorSelection, id])].slice(0, memberLimit);
+      send({op:'selectIds', ids, silent:restoreSelection});
+      return true;
+    }
     if (!groupSelectable(leader)) return false;
     if (!priorSelection.includes(id)) {
       const party = priorSelection.filter(selectedId => world.units.some(unit =>
         unit.id === selectedId && selectable(unit) && groupSelectable(unit)));
-      if (party.length < maxPartySize) party.push(id);
+      if (party.length < memberLimit) party.push(id);
       send({op:'selectIds', ids:party, silent:restoreSelection});
       return true;
     }
@@ -234,7 +243,7 @@ function createInterface({
       return {id:unit.id, ring, step};
     }).filter(unit => unit.ring <= radius)
       .sort((a, b) => a.ring - b.ring || a.step - b.step);
-    send({op:'selectIds', ids:[id, ...neighbors.slice(0, maxPartySize - 1).map(unit => unit.id)],
+    send({op:'selectIds', ids:[id, ...neighbors.slice(0, memberLimit - 1).map(unit => unit.id)],
       silent:restoreSelection});
     return true;
   }
@@ -268,7 +277,9 @@ function createInterface({
       const left = Math.min(start.x, x), right = Math.max(start.x, x);
       const top = Math.min(start.y, y), bottom = Math.max(start.y, y);
       const candidates = world.units.filter(unit => selectable(unit) && overlaps(unit, left, top, right, bottom));
-      const group = candidates.filter(groupSelectable).slice(0, maxPartySize);
+      const mobile = candidates.filter(groupSelectable);
+      const group = (mobile.length ? mobile : candidates.filter(u => u.building && u.owner === world.player))
+        .slice(0, memberLimit);
       if (group.length || candidates.length) {
         const ids = (group.length ? group : [candidates.at(-1)]).map(unit => unit.id);
         send({op: 'selectIds', ids});
@@ -339,9 +350,9 @@ function createInterface({
       camera.centerOn(x, y, {useEdgeRoom:true});
       onFrame();
     },
-    centerOn(x, y, {useEdgeRoom = true, clampBottom = false} = {}) {
+    centerOn(x, y, {useEdgeRoom = true, clampBottom = view?.height > view?.width} = {}) {
       manualVerticalPan = false;
-      if (view && view.height <= geometry.world.bottom && (clampBottom || view.height > view.width)) {
+      if (view && view.height <= geometry.world.bottom && clampBottom) {
         y = Math.min(y, bottomCenter(view));
       }
       camera.centerOn(x, y, {useEdgeRoom});
@@ -790,6 +801,9 @@ async function start() {
   let stepPending = false;
   let stopped = false;
   let outcomeShown = false;
+  let groups = [];
+  let drawnGroupCount = -1;
+  let lastGroupTap;
   let selectionKey = '';
   let commandGroup = null;
   let armed = null;
@@ -808,7 +822,7 @@ async function start() {
   let panelKey = '';
   let detailKey = '';
   const showHud = visible => {
-    for (const id of ['hud-top', 'selection', 'minimap', 'command-area']) byId(id).hidden = !visible;
+    for (const id of ['hud-top', 'selection', 'minimap', 'control-groups', 'command-area']) byId(id).hidden = !visible;
   };
   function setting(name, fallback) {
     try {
@@ -925,6 +939,8 @@ async function start() {
 
   function updateLanguage() {
     audio.language();
+    drawnGroupCount = -1;
+    groupBar.setAttribute('aria-label', t('Control groups'));
     byId('menu-button').setAttribute('aria-label', t('Menu'));
     for (const [id, label] of [['place-button', 'Place'], ['cancel-placement', 'Cancel']]) {
       byId(id).textContent = t(label);
@@ -990,7 +1006,10 @@ async function start() {
 
   function saveCheckpoint(force = false) {
     if (directMode || demoReturn || !battleActive || loadingMission || outcomeShown) return Promise.resolve();
-    if (savingCheckpoint) return savingCheckpoint;
+    if (savingCheckpoint) {
+      const epoch = checkpointEpoch;
+      return force ? savingCheckpoint.then(() => epoch === checkpointEpoch && saveCheckpoint(true)) : savingCheckpoint;
+    }
     const now = performance.now();
     if (!force && now - checkpointTime < (checkpointSoon ? 2000 : 15000)) return Promise.resolve();
     const key = checkpointKey(adapter.world);
@@ -1004,9 +1023,10 @@ async function start() {
       y:view.visibleGlobal.y + view.height / 2,
       zoom:adapter.zoom,
     };
+    const savedGroups = groups;
     savingCheckpoint = adapter.checkpoint().then(bytes => {
       if (epoch !== checkpointEpoch) return;
-      checkpointWork = checkpointWork.then(() => checkpoints.write(key, bytes, camera)).catch(() => {});
+      checkpointWork = checkpointWork.then(() => checkpoints.write(key, bytes, camera, savedGroups)).catch(() => {});
       return checkpointWork;
     }).catch(() => {}).finally(() => { savingCheckpoint = undefined; });
     return savingCheckpoint;
@@ -1024,6 +1044,8 @@ async function start() {
     commandGroup = armed = aim = placement = placementTile = selectBox = notice = lastPortrait = null;
     selectionKey = infoKey = panelKey = '';
     savedCamera = undefined;
+    groups = [];
+    lastGroupTap = null;
     ++checkpointEpoch;
     try {
       let mission = await adapter.run(command);
@@ -1034,6 +1056,7 @@ async function start() {
           try {
             mission = await adapter.run({op:'restoreCheckpoint', checkpoint:saved.bytes});
             savedCamera = saved.camera;
+            groups = livingGroups(saved.groups, mission);
             restored = true;
           } catch {
             mission = await adapter.run(command);
@@ -1109,7 +1132,7 @@ async function start() {
 
   function onWorld(world, command) {
     if (!battleActive || loadingMission || !renderer) return;
-    const visual = renderer.update(world);
+    const visual = renderer.update(world, command.soundElapsedMs, Boolean(placement));
     for (const {file, tile, offScreen} of world.sounds ?? []) {
       let level = 0.99;
       if (tile && adapter.view) {
@@ -1520,7 +1543,7 @@ async function start() {
     if (bar.ratio === ratio) return;
     bar.ratio = ratio;
     bar.element.style.width = `${ratio * 100}%`;
-    bar.element.dataset.health = ratio <= .25 ? 'critical' : ratio <= .5 ? 'low' : 'normal';
+    bar.element.dataset.health = ratio < .5 ? 'critical' : ratio < .75 ? 'low' : 'normal';
   }
 
   function unitPortrait(unit, label, onClick) {
@@ -1557,6 +1580,35 @@ async function start() {
     return grid;
   }
 
+  function statRows(world, unit) {
+    if (!unit) return [];
+    const kind = unit.kind;
+    if (kind === 92) return [['Gold left', unit.resourcesAmount]];
+    if (unit.construction || (unit.building && unit.progress != null)) return [];
+    if ([86, 87, 93].includes(kind)) return [['Oil left', unit.resourcesAmount]];
+    if (unit.owner !== world.player) return [];
+    if (kind === 58 || kind === 59) {
+      return [['Supply', world.resources.foodSupply], ['Used', world.resources.foodUsed]];
+    }
+    if ([74, 75, 76, 77, 84, 85, 88, 89, 90, 91].includes(kind)) {
+      const built = new Set(world.units.filter(u => u.owner === world.player && u.building &&
+        !u.construction && !u.dying && u.hp > 0).map(u => u.kind));
+      const lumber = ['Lumber', 100, built.has(76) || built.has(77) ? 25 : 0];
+      const oil = ['Oil', 100, built.has(84) || built.has(85) ? 25 : 0];
+      if (kind === 76 || kind === 77) return [lumber];
+      if (kind === 84 || kind === 85) return [oil];
+      const bonus = built.has(90) || built.has(91) ? 20 : built.has(88) || built.has(89) ? 10 : 0;
+      return [['Gold', 100, bonus], lumber, oil];
+    }
+    if (unit.building ? kind < 96 || kind > 99 : [34, 36, 37, 48, 54, 56, 57].includes(kind)) return [];
+    const [armor, damage, range, sight] = unit.bonuses ?? [];
+    const [low, high] = unit.damageRange ?? [];
+    const rows = [['Armor', unit.armor, armor], ['Damage', low === high ? low : low + '–' + high, damage],
+      ['Range', unit.range, range], ['Sight', unit.sight === 1 ? 0 : unit.sight, sight]];
+    if (!unit.building) rows.push(['Speed', unit.displaySpeed]);
+    return rows;
+  }
+
   function paintSelection(world) {
     const units = world.selection.map(id => world.units.find(unit => unit.id === id)).filter(Boolean);
     const selected = units.length === 1 ? units[0] : null;
@@ -1565,7 +1617,8 @@ async function start() {
     const cargoKey = passengers?.map(unit => unit?.id).join(',') ?? '';
     const showHealth = selected && selected.owner === world.player && selected.hp <= 9999 && selected.maxHp <= 9999;
     const hp = showHealth ? `${selected.hp} / ${selected.maxHp}` : '';
-    const key = units.map(unit => [unit.id, unit.kind, unit.colour, unit.progress != null, unit.construction,
+    const rows = statRows(world, selected);
+    const key = JSON.stringify(rows) + units.map(unit => [unit.id, unit.kind, unit.colour, unit.progress != null, unit.construction,
       unit.level, unit.mana != null, unit.resourcesAmount, unit.armor, unit.damageRange, unit.range, unit.sight,
       unit.displaySpeed].join(':')).join(',') + ':' + workSubjectKey(subject) + ':' + cargoKey + ':' + Boolean(showHealth);
     if (infoKey === key) {
@@ -1623,22 +1676,21 @@ async function start() {
       }
       const stats = document.createElement('div');
       stats.className = 'stats';
-      const own = unit.owner === world.player;
-      const rows = unit.kind === 92 ? [['Gold left', unit.resourcesAmount]] :
-        [86, 87, 93].includes(unit.kind) && !unit.construction ? [['Oil left', unit.resourcesAmount]] :
-        own && !unit.building ? [
-        ['Armor', unit.armor], ['Damage', unit.damageRange?.join('–')], ['Range', unit.range],
-        ['Sight', unit.sight], ['Speed', unit.displaySpeed],
-      ] : [];
-      for (const [label, value] of rows) {
+      for (const [label, value, bonus] of rows) {
         if (value == null) continue;
         const row = document.createElement('div');
         const number = document.createElement('b');
         number.textContent = value;
+        if (bonus) {
+          const extra = document.createElement('span');
+          extra.className = 'bonus';
+          extra.textContent = '+' + bonus;
+          number.append(extra);
+        }
         row.append(t(label) + ' ', number);
         stats.append(row);
       }
-      if (own && unit.mana != null) {
+      if (unit.owner === world.player && unit.mana != null) {
         const row = document.createElement('div');
         row.className = 'mana-row';
         manaBar = document.createElement('span');
@@ -1668,9 +1720,14 @@ async function start() {
     } else selection.append(grid);
   }
 
+  function multipleBuildings(world) {
+    return world.selection.length > 1 && world.units.some(u => u.building && world.selection.includes(u.id));
+  }
+
   function shownActions(world) {
     if (placement) return [];
     if (aim) return [{op: 'back', label: 'Cancel', enabled: true}];
+    if (multipleBuildings(world)) return [];
     const actions = world.actions ?? [];
     if (commandGroup != null) {
       const builds = actions.filter(command => command.op === 'build' &&
@@ -1684,6 +1741,100 @@ async function start() {
       ...(basic ? [{op: 'buildMenu', kind: 0, label: 'Build Basic Structures', enabled: true, slot: 6}] : []),
       ...(advanced ? [{op: 'buildMenu', kind: 1, label: 'Build Advanced Structures', enabled: true, slot: 7}] : []),
     ];
+  }
+
+  const groupCaption = (label, number) => t(label).replace('{n}', number);
+
+  function paintGroups(world) {
+    const survivors = livingGroups(groups, world);
+    if (groups !== survivors) {
+      groups = survivors;
+      if (!world.outcome) saveCheckpoint(true);
+    }
+    const count = groups.length;
+    if (drawnGroupCount !== count) {
+      drawnGroupCount = count;
+      groupBar.replaceChildren();
+      for (let i = 0; i < count; i++) {
+        const key = button(String(i + 1), () => useGroup(i));
+        key.className = 'group-number';
+        key.setAttribute('aria-label', groupCaption('Group {n}', i + 1));
+        groupBar.append(key);
+      }
+      if (count < groupLimit) {
+        const add = button('+', addGroup);
+        add.className = 'add-group';
+        add.setAttribute('aria-label', t('Create group'));
+        groupBar.append(add);
+      }
+    }
+    for (let i = 0; i < groupBar.children.length; i++) {
+      const el = groupBar.children[i];
+      const pressed = i === count ? armed === 'add-group' :
+        groups[i].length === world.selection.length && groups[i].every(id => world.selection.includes(id));
+      if (el.getAttribute('aria-pressed') !== String(pressed)) el.setAttribute('aria-pressed', pressed);
+    }
+  }
+
+  function confirmGroup(index, ids, removing) {
+    const preview = document.createElement('div');
+    preview.className = 'group-preview';
+    for (const id of ids) {
+      const unit = adapter.world.units.find(u => u.id === id);
+      if (unit) preview.append(art.portrait(unit.kind, unit.colour));
+    }
+    const title = groupCaption(removing ? 'Disband group {n}?' : 'Create group {n}?', index + 1);
+    const hint = text(t(removing ? 'Only the shortcut will be removed.' :
+      'Tap a number to select the group. Double-tap to disband.'));
+    showModal(title, [preview, hint], [
+      [removing ? 'Disband' : 'Create', () => {
+        // A pending step may have compacted the bar before the pause.
+        if (removing) groups = groups.filter(group => group !== ids);
+        else if (groups.length < groupLimit) groups = livingGroups([...groups, ids], adapter.world);
+        closeModal();
+        updateHud(adapter.world);
+        saveCheckpoint(true);
+      }, 'positive'],
+      ['Cancel', closeModal, 'negative'],
+    ]);
+  }
+
+  function addGroup() {
+    if (groups.length >= groupLimit || modal.open) return;
+    audio.play('button');
+    lastGroupTap = notice = null;
+    const ids = groupSelection(adapter.world);
+    const confirm = armed === 'add-group' && ids.length;
+    if (ids.length) {
+      controls.cancel();
+      commandGroup = aim = placement = placementTile = null;
+      armed = confirm ? null : 'add-group';
+      scheduleFrame();
+    } else notice = {message:t('Select your units or buildings first.'), until:performance.now() + 2400};
+    updateHud(adapter.world);
+    if (confirm) confirmGroup(groups.length, ids, false);
+  }
+
+  function useGroup(index) {
+    const group = groups[index];
+    if (!group || modal.open) return;
+    const now = performance.now();
+    if (lastGroupTap?.group === group && lastGroupTap.index === index && now - lastGroupTap.time < 400) {
+      audio.play('button');
+      lastGroupTap = null;
+      confirmGroup(index, group, true);
+      return;
+    }
+    const target = recallGroup(group, adapter.world, adapter.view);
+    if (!target) return;
+    lastGroupTap = {group, index, time:now};
+    controls.cancel();
+    commandGroup = aim = armed = placement = placementTile = notice = lastPortrait = null;
+    adapter.centerOn(target.x, target.y, {clampBottom:false});
+    if (!target.ids.length) {
+      notice = {message:t('The group is inside a building or transport.'), until:now + 2200};
+    }
+    adapter.send({op:'selectIds', ids:target.ids});
   }
 
   function showCommands(world) {
@@ -1739,7 +1890,9 @@ async function start() {
       (placementTile && !placementTile.valid ? commandReason(placementTile) || t('Choose another site') :
         t('Choose a site, then tap Place')) :
       aim ? commandLabel(aim) + ' — ' + t('Tap a target') : '';
-    const message = hint || (armedCommand ? commandLabel(armedCommand) : '');
+    const message = hint || (armed === 'add-group'
+      ? groupCaption('Tap + again to save this selection as group {n}.', groups.length + 1)
+      : armedCommand ? commandLabel(armedCommand) : multipleBuildings(world) ? t('Double-tap a portrait to control a building.') : '');
     const price = hint ? null : armedCommand;
     const summary = commandDescription(price, currentLanguage());
     const reason = price?.enabled === false ? commandReason(price) : '';
@@ -1771,6 +1924,7 @@ async function start() {
       if (element.textContent !== String(values[key])) element.textContent = values[key];
     }
     paintSelection(world);
+    paintGroups(world);
     showCommands(world);
   }
 
@@ -1817,9 +1971,17 @@ async function start() {
     const anchor = {x:event.clientX, y:event.clientY};
     adapter.input.pinchZoom({...anchor, distance:100}, {...anchor, distance:100 * factor});
   }, {passive:false});
+  window.addEventListener('pointerdown', event => {
+    if (!groupBar.contains(event.target)) lastGroupTap = null;
+  }, true);
   window.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || event.repeat || event.defaultPrevented || modal.open ||
-        demoReturn || !adapter.input.state().inputAllowed) return;
+    if (event.repeat || event.defaultPrevented || modal.open || demoReturn || !adapter.input.state().inputAllowed) return;
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+      event.preventDefault();
+      useGroup(Number(event.key) - 1);
+      return;
+    }
+    if (event.key !== 'Escape') return;
     event.preventDefault();
     if (placement) cancelPlacement();
     else if (armed || aim || commandGroup != null) {

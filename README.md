@@ -30,6 +30,20 @@ to zoom around the pointer. Escape backs out of a pending command or opens
 the game menu. Campaign selection shows progress for each side, and Continue
 shows the current mission or scenario.
 
+### Battle groups
+
+Select your units or buildings. The first tap on **+** below the minimap
+explains the action. Tap it again and confirm to save the selection. Tap a
+number or press **1–9** to select the survivors and move the camera to them.
+Double-tap a number to confirm disbanding. Empty groups disappear and later
+numbers shift left. Groups are local to the battle and saved by **Continue**.
+
+A selection box containing only friendly buildings can group them. Double-tap
+another owned building to extend that selection. Double-tap a portrait to
+operate one building. Workers inside mines and passengers remain in a group
+until they die or change owners. Recall the group after they exit to select
+them again.
+
 ## Install on Android
 
 Open the app page in Chrome. Use **Install app** on the page or choose
@@ -55,6 +69,12 @@ npm run accept:static
 python3 tools/build_pages.py --output /tmp/wc2-pages
 python3 -m http.server 8080 --bind 127.0.0.1 --directory /tmp/wc2-pages
 ```
+
+For an optional engine integration check, run
+`node tools/verify_battle.mjs /path/to/game` with the directory containing
+your local War2Dat.mpq and War2Patch.mpq. This creates temporary test scenarios
+in memory, casts all 18 spells, checks projectile impacts, and damages and repairs
+a building through both fire stages. No files from that directory are uploaded.
 
 The release manifest fingerprints the public assets, runtime and WASM. A
 separate private data profile lists the expected resources and hashes. The
