@@ -11,7 +11,7 @@ const russian = {
   'Create':'Создать', 'Disband':'Распустить',
   'Select your units or buildings first.':'Сначала выделите своих бойцов или здания.',
   'Tap + again to save this selection as group {n}.':'Нажмите + ещё раз, чтобы сохранить выделение в группе {n}.',
-  'Tap to select. Tap again after a pause to center. Double-tap to disband.':'Нажмите на цифру, чтобы выделить группу. Ещё раз после паузы — перейти к ней. Двойное нажатие — распустить.',
+  'Tap a number to select the group. Tap a highlighted number to center the camera. Double-tap to disband.':'Нажмите на номер, чтобы выделить группу. Нажмите на подсвеченный номер, чтобы перейти к ней. Двойное нажатие — распустить.',
   'Only the shortcut will be removed.':'Исчезнет только кнопка группы.',
   'The group is inside a building or transport.':'Группа в здании или транспорте.',
   'Human Campaign':'Кампания людей', 'Orc Campaign':'Кампания орков',

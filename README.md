@@ -34,9 +34,9 @@ shows the current mission or scenario.
 
 Select your units or buildings. The first tap on **+** below the minimap
 explains the action. Tap it again and confirm to save the selection. Tap a
-number or press **1–9** to select the survivors in place. Tap the same number
-again after a short pause to center the camera. A quick double-tap opens the
-disband confirmation without moving the camera. Empty groups disappear and later
+number or press **1–9** to select the survivors in place. A highlighted number
+immediately centers the camera on the current group, including after a pan.
+A quick double-tap opens the disband confirmation. Empty groups disappear and later
 numbers shift left. Groups are local to the battle and saved by **Continue**.
 
 A selection box containing only friendly buildings can group them. Double-tap

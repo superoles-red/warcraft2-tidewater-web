@@ -43,34 +43,26 @@ export function recallGroup(group, world, view) {
   return {ids, x, y};
 }
 
-// An isolated first tap selects immediately. Only a repeated single tap
-// needs to wait for the double-tap window before the camera is moved.
-export function groupTaps(center, delay = 350) {
-  let selected, last, pending;
-  function cancelPair() {
-    clearTimeout(pending);
+// Use the live selection for both the highlight and camera recall. A worker
+// inside a mine or a passenger is still in the preset but cannot be selected.
+export function groupSelected(group, {selection, sheltered}) {
+  return selection.length > 0 && selection.every(id => group.includes(id)) &&
+    group.every(id => selection.includes(id) || sheltered?.some(([hidden]) => id === hidden));
+}
+
+// Only the disband gesture depends on an earlier tap.
+export function groupTaps(delay = 350) {
+  let last;
+  function reset() {
     last = null;
   }
-  function reset() {
-    cancelPair();
-    selected = null;
-  }
-  function tap(group, index, matches, now = performance.now()) {
+  function tap(group, index, world, now = performance.now()) {
     if (last?.group === group && last.index === index && now - last.time < delay) {
       reset();
       return 'disband';
     }
-    cancelPair();
     last = {group, index, time:now};
-    if (selected === group && matches) {
-      pending = setTimeout(() => {
-        reset();
-        center(group, index);
-      }, delay);
-      return 'center';
-    }
-    selected = group;
-    return 'select';
+    return groupSelected(group, world) ? 'center' : 'select';
   }
-  return {tap, cancelPair, reset};
+  return {tap, reset};
 }

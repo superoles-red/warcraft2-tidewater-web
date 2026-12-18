@@ -7,7 +7,7 @@ import {commandLabel, commandReason, currentLanguage, missionLabel, setLanguage,
 import {commandDescription} from './command-descriptions.js';
 import {createMusicLoop} from './music-loop.js';
 import {miniTile} from './minimap.js';
-import {groupTaps, groupLimit, memberLimit, groupSelection, livingGroups, recallGroup} from './control-groups.js';
+import {groupSelected, groupTaps, groupLimit, memberLimit, groupSelection, livingGroups, recallGroup} from './control-groups.js';
 import {createMusicFade} from './music-fade.js';
 
 const byId = id => document.getElementById(id);
@@ -805,11 +805,7 @@ async function start() {
   let outcomeShown = false;
   let groups = [];
   let drawnGroupCount = -1;
-  const taps = groupTaps((group, index) => {
-    if (!battleActive || modal.open || document.hidden || groups[index] !== group) return;
-    const target = recallGroup(group, adapter.world, adapter.view);
-    if (target && matchesSelection(target.ids)) adapter.centerOn(target.x, target.y, {clampBottom:false});
-  });
+  const taps = groupTaps();
   let selectionKey = '';
   let commandGroup = null;
   let armed = null;
@@ -890,6 +886,11 @@ async function start() {
       finishTarget,
     },
   });
+  // Observe map gestures before the controls consume pointerdown. Even a
+  // short swipe between taps breaks the double-tap gesture.
+  window.addEventListener('pointerdown', event => {
+    if (!groupBar.contains(event.target)) taps.reset();
+  }, true);
   const controls = createWarcraftDuneControls({...adapter.input, canvasElement: game}, () => canvasRect).enable();
   const front = createCampaignUi(byId('front'), campaigns, {
     click: () => audio.play('button'),
@@ -1782,8 +1783,7 @@ async function start() {
     }
     for (let i = 0; i < groupBar.children.length; i++) {
       const el = groupBar.children[i];
-      const pressed = i === count ? armed === 'add-group' :
-        groups[i].length === world.selection.length && groups[i].every(id => world.selection.includes(id));
+      const pressed = i === count ? armed === 'add-group' : groupSelected(groups[i], world);
       if (el.getAttribute('aria-pressed') !== String(pressed)) el.setAttribute('aria-pressed', pressed);
     }
   }
@@ -1797,7 +1797,7 @@ async function start() {
     }
     const title = groupCaption(removing ? 'Disband group {n}?' : 'Create group {n}?', index + 1);
     const hint = text(t(removing ? 'Only the shortcut will be removed.' :
-      'Tap to select. Tap again after a pause to center. Double-tap to disband.'));
+      'Tap a number to select the group. Tap a highlighted number to center the camera. Double-tap to disband.'));
     showModal(title, [preview, hint], [
       [removing ? 'Disband' : 'Create', () => {
         // A pending step may have compacted the bar before the pause.
@@ -1828,17 +1828,12 @@ async function start() {
     if (confirm) confirmGroup(groups.length, ids, false);
   }
 
-  function matchesSelection(ids) {
-    const selected = adapter.world.selection;
-    return selected.length === ids.length && ids.every(id => selected.includes(id));
-  }
-
   function useGroup(index) {
     const group = groups[index];
     if (!group || modal.open) return;
     const target = recallGroup(group, adapter.world, adapter.view);
     if (!target) return;
-    const action = taps.tap(group, index, matchesSelection(target.ids));
+    const action = taps.tap(group, index, adapter.world);
     if (action === 'disband') {
       audio.play('button');
       confirmGroup(index, group, true);
@@ -1849,11 +1844,11 @@ async function start() {
     if (!target.ids.length) {
       notice = {message:t('The group is inside a building or transport.'), until:performance.now() + 2200};
     }
-    if (action === 'select') adapter.send({op:'selectIds', ids:target.ids});
-    else {
+    // When everyone is inside, clear any unrelated selection first.
+    if (action === 'center' || (!target.ids.length && !adapter.world.selection.length)) {
+      adapter.centerOn(target.x, target.y, {clampBottom:false});
       updateHud(adapter.world);
-      scheduleFrame();
-    }
+    } else adapter.send({op:'selectIds', ids:target.ids});
   }
 
   function showCommands(world) {
@@ -1985,14 +1980,12 @@ async function start() {
     if (!adapter.input.state().inputAllowed || modal.open || event.buttons || !event.deltaY ||
         event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
+    taps.reset();
     const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvasRect.height : 1);
     const factor = Math.exp(Math.max(-.35, Math.min(.35, -pixels / 500)));
     const anchor = {x:event.clientX, y:event.clientY};
     adapter.input.pinchZoom({...anchor, distance:100}, {...anchor, distance:100 * factor});
   }, {passive:false});
-  window.addEventListener('pointerdown', event => {
-    if (!groupBar.contains(event.target)) taps.cancelPair();
-  }, true);
   window.addEventListener('keydown', event => {
     if (event.repeat || event.defaultPrevented || modal.open || demoReturn || !adapter.input.state().inputAllowed) return;
     if (!event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {

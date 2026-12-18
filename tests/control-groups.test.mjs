@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupSelection, groupTaps, livingGroups, recallGroup} from '../play/control-groups.js';
+import {groupSelected, groupSelection, groupTaps, livingGroups, recallGroup} from '../play/control-groups.js';
 import {sameUnits} from '../play/map-renderer.js';
 
 const unit = (id, extra) => ({id, x:32, y:64, width:32, height:32, hp:60, owner:1, ...extra});
@@ -51,25 +51,34 @@ test('a stationary unit repaints when an overlay, flight height or draw order ch
   }
 });
 
-test('first tap selects, the next isolated tap centers, double taps never center', async () => {
-  const calls = [], a = [1], b = [3];
-  const taps = groupTaps((group, index) => calls.push([group, index]), 10);
-  const wait = () => new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(taps.tap(a, 0, true, 0), 'select');
-  await wait();
-  assert.deepEqual(calls, []);
-  assert.equal(taps.tap(a, 0, true, 15), 'center');
-  await wait();
-  assert.deepEqual(calls, [[a,0]]);
-  assert.equal(taps.tap(a, 0, true, 50), 'select');
-  assert.equal(taps.tap(a, 0, true, 56), 'disband');
-  assert.equal(taps.tap(a, 0, true, 70), 'select');
-  assert.equal(taps.tap(a, 0, true, 96), 'center');
-  assert.equal(taps.tap(a, 0, true, 98), 'disband');
-  assert.equal(taps.tap(a, 0, true, 110), 'select');
-  assert.equal(taps.tap(b, 0, false, 112), 'select');
-  assert.equal(taps.tap(b, 0, true, 130), 'center');
-  taps.cancelPair();
-  await wait();
-  assert.equal(calls.length, 1);
+test('a highlighted group centers immediately after creation, panning and repeated recalls', () => {
+  const taps = groupTaps(), group = [3,1];
+  assert.equal(taps.tap(group, 0, world, 0), 'center');
+  assert.equal(taps.tap(group, 0, world, 400), 'center');
+  taps.reset(); // A map swipe breaks the double tap, even inside 350 ms.
+  assert.equal(taps.tap(group, 0, world, 490), 'center');
+  taps.reset();
+  assert.equal(taps.tap([...group], 0, world, 600), 'center');
+  assert.equal(taps.tap(group, 0, {...world, selection:[1]}, 1000), 'select');
+  assert.equal(taps.tap(group, 0, world, 1350), 'center');
+});
+
+test('selection matches the available members, in any order, after shelter or losses', () => {
+  assert.ok(groupSelected([3,1,7], world));
+  assert.ok(groupSelected(livingGroups([[4,3,1]], world)[0], world));
+  assert.ok(!groupSelected([1], world));
+  assert.ok(!groupSelected([3,1,6], world));
+  assert.ok(!groupSelected([7], {...world, selection:[]}));
+  assert.ok(!groupSelected([3,1,7], {...world, sheltered:[]}));
+});
+
+test('a double tap requests disband only on the same preset and number', () => {
+  const taps = groupTaps(), a = [1,3], b = [6];
+  assert.equal(taps.tap(b, 1, world, 0), 'select');
+  assert.equal(taps.tap(b, 1, {...world, selection:[6]}, 200), 'disband');
+  assert.equal(taps.tap(a, 0, world, 300), 'center');
+  assert.equal(taps.tap(a, 0, world, 500), 'disband');
+  assert.equal(taps.tap(a, 0, world, 600), 'center');
+  assert.equal(taps.tap(b, 0, world, 700), 'select');
+  assert.equal(taps.tap(b, 1, world, 800), 'select');
 });
