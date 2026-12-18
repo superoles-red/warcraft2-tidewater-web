@@ -1,6 +1,6 @@
 // The regular selection is transient. Presets hold stable world IDs, never
 // reusable slots or the positions units occupied when the group was made.
-export const groupLimit = 9;
+export const groupLimit = 6;
 export const memberLimit = 9;
 
 const own = (world, unit) => unit.owner === world.player && unit.hp > 0 && !unit.dying;
@@ -11,16 +11,37 @@ export function groupSelection(world) {
   return ids.every(id => world.units.some(u => u.id === id && own(world, u))) ? [...ids] : [];
 }
 
+// Box selection extends a compatible party. Keep the existing order so a
+// full rectangle cannot push previously selected members out of the party.
+export function boxSelection(world, candidates, prior = world.selection) {
+  const current = prior.map(id => world.units.find(u => u.id === id))
+    .filter(u => u && own(world, u) && (u.rectSelectable || u.building));
+  const friendly = candidates.filter(u => own(world, u));
+  const buildings = current.length ? current[0].building : !friendly.some(u => u.rectSelectable);
+  const additions = friendly.filter(u => buildings ? u.building : u.rectSelectable);
+  const ids = new Set(current.map(u => u.id));
+  for (const unit of additions) {
+    if (ids.size >= memberLimit) break;
+    ids.add(unit.id);
+  }
+  if (ids.size) return [...ids];
+  // Preserve inspection of a single foreign unit when starting from scratch.
+  return candidates.length ? [candidates.at(-1).id] : prior;
+}
+
+export const emptyGroups = () => Array(groupLimit).fill(null);
+
 export function livingGroups(groups, world) {
-  if (!Array.isArray(groups)) return [];
-  if (!groups.length) return groups;
+  if (!Array.isArray(groups)) return emptyGroups();
+  if (groups.length === groupLimit && groups.every(group => group === null)) return groups;
   const alive = new Set(world.sheltered?.map(([id]) => id));
   for (const u of world.units) if (own(world, u)) alive.add(u.id);
-  const result = [];
-  for (const group of groups.slice(0, groupLimit)) {
+  const result = emptyGroups();
+  for (let i = 0; i < groupLimit; i++) {
+    const group = groups[i];
     if (!Array.isArray(group)) continue;
     const kept = [...new Set(group.slice(0, memberLimit).filter(id => alive.has(id)))];
-    if (kept.length) result.push(kept.length === group.length ? group : kept);
+    if (kept.length) result[i] = kept.length === group.length ? group : kept;
   }
   return result.length === groups.length && result.every((group, i) => group === groups[i]) ? groups : result;
 }
@@ -50,19 +71,16 @@ export function groupSelected(group, {selection, sheltered}) {
     group.every(id => selection.includes(id) || sheltered?.some(([hidden]) => id === hidden));
 }
 
-// Only the disband gesture depends on an earlier tap.
+// A second tap on the same slot may precede the engine's selection reply.
 export function groupTaps(delay = 350) {
   let last;
   function reset() {
     last = null;
   }
   function tap(group, index, world, now = performance.now()) {
-    if (last?.group === group && last.index === index && now - last.time < delay) {
-      reset();
-      return 'disband';
-    }
+    const twice = last?.group === group && last.index === index && now - last.time < delay;
     last = {group, index, time:now};
-    return groupSelected(group, world) ? 'center' : 'select';
+    return twice || groupSelected(group, world) ? 'center' : 'select';
   }
   return {tap, reset};
 }

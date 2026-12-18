@@ -251,6 +251,8 @@ button:focus-visible,
   margin-top: 8px;
 }
 #control-groups button {
+  position: relative;
+  touch-action: none;
   pointer-events: auto;
   padding: 0;
   min-height: 0;
@@ -266,19 +268,47 @@ button:focus-visible,
   line-height: 1;
   text-shadow: var(--hud-text);
 }
-#control-groups .add-group {
-  font: 500 clamp(21px, 6vmin, 28px)/1 system-ui, sans-serif;
-  color: #ffdf9c;
+#control-groups button:not(.occupied) {
+  color: #c4b69f;
+  border-color: #776346;
+  background: linear-gradient(#302a22e0, #151310d9);
+}
+#control-groups .occupied {
+  background:
+    linear-gradient(hsl(var(--theme-hue) 64% 45% / .8), hsl(var(--theme-hue) 68% 21% / .95)),
+    var(--theme-face) center / cover;
+  box-shadow: inset 0 0 0 1px #140f0c, inset 0 3px #fff4cd59, inset 0 -3px #130d097d, 0 1px 3px #000b;
 }
 #control-groups [aria-pressed="true"] {
   color: #fffbd8;
-  border-color: #ffdc89;
-  background: linear-gradient(#54653aeb, #27371aec);
-  box-shadow: inset 0 0 0 1px #161308, inset 0 0 0 2px #dbb36c85, 0 1px 3px #000b;
+  border-color: #ffe398;
+  box-shadow: inset 0 0 0 1px #25180a, inset 0 0 0 3px #efbd56, 0 0 5px #ffd683ab;
 }
-#control-groups button:active { filter: brightness(1.35); }
-.group-preview { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
-.group-preview canvas { width: clamp(34px, 11vmin, 48px); border: 1px solid var(--rim); }
+#control-groups .holding { filter: brightness(1.28); }
+#control-groups .holding::after {
+  content: '';
+  position: absolute;
+  inset: auto 3px 3px;
+  height: 3px;
+  background: #ffe184;
+  transform-origin: left;
+  animation: group-hold var(--hold-ms) linear;
+}
+@keyframes group-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.group-roster + .group-roster { margin-top: 9px; }
+#modal-content .group-roster p { margin-bottom: 3px; color: var(--paper); }
+.group-preview { display: flex; gap: 3px; justify-content: center; align-items: center; }
+.group-preview canvas {
+  width: min(11vmin, 46px);
+  min-width: 0;
+  height: auto;
+  border: 1px solid var(--rim);
+}
+.group-preview span { font-size: 14px; }
+#modal[data-layout="group-confirmation"] .war-button { min-width: 0; padding-inline: 5px; }
+@media (max-width: 375px) {
+  #modal[data-layout="group-confirmation"] .war-button { font-size: 16px; }
+}
 @media (orientation: landscape) {
   #control-groups button { height: clamp(27px, 10vh, 42px); }
 }

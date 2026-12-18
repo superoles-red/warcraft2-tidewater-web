@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import '../play/lib/dune-controls.js';
 
-function controls(state = {}) {
+function controls(state = {}, input = {}) {
   const calls = [];
   const record = name => (...args) => calls.push([name, ...args]);
   const machine = globalThis.WarcraftDuneControls.createGestureMachine({
@@ -17,6 +17,7 @@ function controls(state = {}) {
     nativeMove: record('move'), nativeButton: record('button'), clearSelection: record('clear'),
     buildingWorldPoint: (x, y) => ({x, y}), getBuildingContext: () => 'build',
     previewBuilding: record('preview'), requestActionCancellation: record('cancel'),
+    ...input,
   }, () => ({top: 0, left: 0, width: 160, height: 160})).enable();
   return {machine, calls};
 }
@@ -58,4 +59,27 @@ test('margin panning respects dialogs and secondary buttons, and on-map placemen
   machine.down(press(45, 50, 'touch'));
   machine.up(press(45, 50, 'touch'));
   assert.deepEqual(calls, [['preview', {x: 30, y: 40}]]);
+});
+
+test('a touch box recovers the pre-tap selection only if the first tap already took effect', () => {
+  for (const committed of [true,false]) {
+    let timer, remembered = 0;
+    const {machine, calls} = controls({}, {
+      retainsTouchSelection: () => true,
+      rememberTouchSelection: () => { remembered++; },
+      schedule: callback => { timer = callback; return 1; },
+      clearSchedule: () => { timer = null; },
+    });
+    const first = press(42, 42, 'touch');
+    machine.down(first);
+    machine.up({...first, timeStamp:35});
+    if (committed) timer();
+    // Beyond the double-tap radius but still within the box gesture radius.
+    machine.down({...press(75, 42, 'touch'), timeStamp:committed ? 210 : 65});
+    machine.up({...press(110, 112, 'touch'), timeStamp:255});
+    assert.equal(remembered, Number(committed));
+    const buttons = calls.filter(([type]) => type === 'button');
+    assert.deepEqual(buttons.at(-2), ['button',1,0,90,24,committed]);
+    assert.deepEqual(buttons.at(-1), ['button',0,0,160,164]);
+  }
 });

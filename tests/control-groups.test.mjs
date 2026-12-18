@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {groupSelected, groupSelection, groupTaps, livingGroups, recallGroup} from '../play/control-groups.js';
+import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps, livingGroups, recallGroup} from '../play/control-groups.js';
 import {sameUnits} from '../play/map-renderer.js';
 
-const unit = (id, extra) => ({id, x:32, y:64, width:32, height:32, hp:60, owner:1, ...extra});
+const unit = (id, extra) => ({id, x:32, y:64, width:32, height:32, hp:60, owner:1, rectSelectable:true, ...extra});
 const world = {
   player:1, selection:[1, 3],
   units:[unit(1), unit(2, {owner:0}), unit(3, {x:96}), unit(4, {dying:true}), unit(5, {hp:0}),
-    unit(6, {building:true, width:128, height:128})],
+    unit(6, {building:true, rectSelectable:false, width:128, height:128})],
   sheltered:[[7, 256, 512]],
 };
 
@@ -20,15 +20,15 @@ test('a preset copies a valid own selection and allows buildings', () => {
   }
 });
 
-test('only the last loss closes a slot, keeping preset order and other identities', () => {
+test('only the last loss frees a slot, leaving all later numbers intact', () => {
   const groups = [[1,3,4], [2], [5], [6], [7], [1,2]];
   const live = livingGroups(groups, world);
-  assert.deepEqual(live, [[1,3], [6], [7], [1]]);
-  assert.equal(live[1], groups[3]);
+  assert.deepEqual(live, [[1,3], null, null, [6], [7], [1]]);
+  assert.equal(live[3], groups[3]);
   assert.equal(livingGroups(live, world), live);
   assert.deepEqual(groups[0], [1,3,4]);
-  assert.deepEqual(livingGroups(undefined, world), []);
-  assert.deepEqual(livingGroups([null, [1,1], ...Array(12).fill([3])], world), [[1], ...Array(7).fill([3])]);
+  assert.deepEqual(livingGroups(undefined, world), emptyGroups());
+  assert.deepEqual(livingGroups([null, [1,1], ...Array(12).fill([3])], world), [null, [1], ...Array(4).fill([3])]);
 });
 
 test('recall keeps selection order and uses the current centers, including a sheltered group', () => {
@@ -72,13 +72,43 @@ test('selection matches the available members, in any order, after shelter or lo
   assert.ok(!groupSelected([3,1,7], {...world, sheltered:[]}));
 });
 
-test('a double tap requests disband only on the same preset and number', () => {
-  const taps = groupTaps(), a = [1,3], b = [6];
+test('double tap centers even while the selection response is pending', () => {
+  const taps = groupTaps(), a = [1], b = [6];
   assert.equal(taps.tap(b, 1, world, 0), 'select');
-  assert.equal(taps.tap(b, 1, {...world, selection:[6]}, 200), 'disband');
-  assert.equal(taps.tap(a, 0, world, 300), 'center');
-  assert.equal(taps.tap(a, 0, world, 500), 'disband');
+  assert.equal(taps.tap(b, 1, world, 200), 'center');
+  assert.equal(taps.tap(a, 0, world, 300), 'select');
+  assert.equal(taps.tap(a, 0, world, 500), 'center');
   assert.equal(taps.tap(a, 0, world, 600), 'center');
   assert.equal(taps.tap(b, 0, world, 700), 'select');
   assert.equal(taps.tap(b, 1, world, 800), 'select');
+});
+
+test('six stable numbers load old saves, empty slots, dead members and passengers', () => {
+  assert.deepEqual(emptyGroups(), [null,null,null,null,null,null]);
+  assert.deepEqual(livingGroups([[7],[1]], world), [[7],[1],null,null,null,null]);
+  const loaded = livingGroups([[3],[2],null,[1],[6],[7],[3],[6],[1]], world);
+  assert.deepEqual(loaded, [[3],null,null,[1],[6],[7]]);
+  assert.deepEqual(livingGroups(loaded, {...world, sheltered:[]}), [[3],null,null,[1],[6],null]);
+});
+
+test('box adds fresh members up to nine, preserves order and ignores enemies, duplicates and empty space', () => {
+  const units = [...world.units, ...Array.from({length:10}, (_, i) => unit(i + 10))];
+  const w = {...world, units, selection:[3,1]};
+  assert.deepEqual(boxSelection(w, []), [3,1]);
+  assert.deepEqual(boxSelection(w, units.slice(0,6)), [3,1]);
+  const full = boxSelection(w, units);
+  assert.deepEqual(full, [3,1,10,11,12,13,14,15,16]);
+  assert.deepEqual(boxSelection(w, units.slice(-2), full), full);
+  assert.deepEqual(boxSelection({...w, selection:[]}, units.slice(-2), [3,1]), [3,1,18,19]);
+  assert.deepEqual(boxSelection(w, [units[1]], []), [2]);
+  assert.deepEqual(w.selection, [3,1]);
+});
+
+test('building boxes accumulate separately and a fresh mixed box prioritizes mobile units', () => {
+  const other = unit(8, {building:true, rectSelectable:false});
+  const w = {...world, units:[...world.units, other]};
+  assert.deepEqual(boxSelection(w, [other], [6]), [6,8]);
+  assert.deepEqual(boxSelection(w, [other]), [1,3]);
+  assert.deepEqual(boxSelection(w, [w.units[0],other], []), [1]);
+  assert.deepEqual(boxSelection(w, [w.units[0]], [6]), [6]);
 });

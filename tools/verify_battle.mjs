@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {createTidewater} from '../play/engine.js';
-import {livingGroups, recallGroup} from '../play/control-groups.js';
+import {emptyGroups, livingGroups, recallGroup} from '../play/control-groups.js';
 
 const directory = process.argv[2];
 assert.ok(directory, 'Pass the directory containing War2Dat.mpq and War2Patch.mpq');
@@ -155,7 +155,8 @@ console.log('OK all four projectile impacts, damage and full repair');
   select(find(2));
   request({op:'smart', x:400, y:272});
   let hidden = false, returned = false;
-  const groups = [[id]];
+  const groups = emptyGroups();
+  groups[0] = [id];
   for (let n = 0; n < 400; n++) {
     w = step();
     assert.equal(livingGroups(groups, w), groups);

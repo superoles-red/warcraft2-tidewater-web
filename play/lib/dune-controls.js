@@ -281,10 +281,10 @@
       }finally{finishGesture();}
       return true;
     }
-    function press(button, p) {
+    function press(button, p, restoreBoxSelection = false) {
       const n = moveNative(p);
       held.add(button);
-      (api.nativeWorldButton || api.nativeButton)(1, button, n.x, n.y);
+      (api.nativeWorldButton || api.nativeButton)(1, button, n.x, n.y, restoreBoxSelection);
     }
     function release(button, p) {
       if (!held.has(button)) return;
@@ -388,6 +388,9 @@
           (event.button===0?'placement':'placement-cancel')):'pending', origin: p, last: p,
         remainderX: 0, remainderY: 0, startedAt, touch, doubleTap, boxTap, restoreTouchSelection,
         doubleTapSubject:doubleTap ? previousTap.subject : undefined,
+        // A slower second touch can start a box after the first touch
+        // has already selected a unit or cleared the selection.
+        restoreBoxSelection:boxTap && previousTap.committed && previousTap.retainSelection,
         precedingTap:boxTap && !doubleTap ? previousTap : null,
         targetPendingAtStart: current.targetPending===true,
         placementLastValid:building?p:null,geometry:p.geometry};
@@ -421,7 +424,7 @@
         if (g.mode === 'box') {
           const origin=commandMode()?point(g.origin,g.geometry,true):g.origin;
           if(!origin){cancel();return true;}
-          press(0,origin);
+          press(0,origin,g.restoreBoxSelection);
         }
         else if(commandMode() && typeof api.panPixels==='function') {
           g.pixelPan=true;api.beginPan?.(g.startedAt,g.origin.panScaleX);

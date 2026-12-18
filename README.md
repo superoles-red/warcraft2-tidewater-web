@@ -32,15 +32,20 @@ shows the current mission or scenario.
 
 ### Battle groups
 
-Select your units or buildings. The first tap on **+** below the minimap
-explains the action. Tap it again and confirm to save the selection. Tap a
-number or press **1–9** to select the survivors in place. A highlighted number
-immediately centers the camera on the current group, including after a pan.
-A quick double-tap opens the disband confirmation. Empty groups disappear and later
-numbers shift left. Groups are local to the battle and saved by **Continue**.
+Each selection box adds friendly units to your current party, up to nine.
+On touch screens tap once, then drag from near that spot. With a mouse,
+drag with the right button. Tap empty ground to clear the party or tap an
+individual unit or building to start over. Buildings form separate parties.
 
-A selection box containing only friendly buildings can group them. Double-tap
-another owned building to extend that selection. Double-tap a portrait to
+Six fixed buttons below the minimap also respond to keys **1–6**.
+Hold a number to save the current selection. Replacing a group shows both
+rosters for confirmation. Clear your selection and hold the number to remove
+the shortcut. Tap once to select, then tap again to center the camera.
+Double-tapping also centers it. A red or blue button is occupied, and a gold
+rim marks the current selection. Losing a group frees only its own slot.
+**Continue** restores slots 1–6, including gaps.
+
+Double-tap another owned building to extend a building selection. Double-tap a portrait to
 operate one building. Workers inside mines and passengers remain in a group
 until they die or change owners. Recall the group after they exit to select
 them again.
