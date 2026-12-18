@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps, livingGroups, recallGroup} from '../play/control-groups.js';
+import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps, livingGroups, nearbySelection, recallGroup} from '../play/control-groups.js';
 import {sameUnits} from '../play/map-renderer.js';
 
 const unit = (id, extra) => ({id, x:32, y:64, width:32, height:32, hp:60, owner:1, rectSelectable:true, ...extra});
@@ -111,4 +111,28 @@ test('building boxes accumulate separately and a fresh mixed box prioritizes mob
   assert.deepEqual(boxSelection(w, [other]), [1,3]);
   assert.deepEqual(boxSelection(w, [w.units[0],other], []), [1]);
   assert.deepEqual(boxSelection(w, [w.units[0]], [6]), [6]);
+});
+
+test('double tap adds only nearby visible friends of the selected type, even after a delayed first tap', () => {
+  const soldier = (id, tileX, extra) => unit(id, {kind:1, tileX, tileY:2, x:tileX * 32, ...extra});
+  const leader = soldier(1, 3);
+  const units = [leader, soldier(2, 2, {kind:3}), soldier(3, 6), soldier(4, 5, {owner:0}),
+    soldier(5, 4, {dying:true}), soldier(6, 7, {kind:3}), soldier(7, 1), soldier(8, 5),
+    soldier(9, 4), soldier(10, 9), soldier(11, 4, {rectSelectable:false})];
+  const w = {player:1, tileSize:32, units, selection:[2,1,8]};
+  const view = {visibleGlobal:{x:64,y:0}, width:224, height:200};
+  const expected = [2,1,8,9,3];
+  assert.deepEqual(nearbySelection(w, leader, view), expected);
+  assert.deepEqual(nearbySelection({...w, selection:[1]}, leader, view, w.selection), expected);
+  assert.deepEqual(nearbySelection(w, leader, view, expected), expected);
+  assert.deepEqual(w.selection, [2,1,8]);
+});
+
+test('double tap fills the last free place with the nearest member and never displaces a full party', () => {
+  const units = Array.from({length:11}, (_, i) => unit(i+1, {tileX:i, tileY:2, x:i*32, kind:1}));
+  const w = {player:1, tileSize:32, units, selection:[11,1,2,3,4,5,6,7]};
+  const view = {visibleGlobal:{x:0,y:0}, width:448, height:320};
+  const full = nearbySelection(w, units[10], view);
+  assert.deepEqual(full, [...w.selection, 10]);
+  assert.deepEqual(nearbySelection(w, units[0], view, full), full);
 });

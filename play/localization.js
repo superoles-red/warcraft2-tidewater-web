@@ -11,7 +11,7 @@ const russian = {
   'Current':'Сейчас', 'New':'Будет', 'Inside':'Внутри', 'Overwrite':'Перезаписать', 'Remove':'Удалить',
   'Group {n} saved':'Группа {n} сохранена', 'Group {n} removed':'Группа {n} удалена',
   'Hold to save a group.':'Удерживайте номер для записи.',
-  'Hold with nothing selected to remove.':'Для удаления зажмите без выделения.',
+  'Hold this number to remove the group.':'Для удаления зажмите этот номер.',
   'Select your units or buildings first.':'Сначала выделите своих бойцов или здания.',
   'Your units and buildings will stay.':'Бойцы и здания останутся на карте.',
   'The group is inside a building or transport.':'Группа в здании или транспорте.',

@@ -1,6 +1,6 @@
 import {groupLimit} from './control-groups.js';
 
-const holdMs = 550;
+export const holdMs = 550;
 
 // The hold consumes the press. Lifting the finger must never also recall
 // a group or activate a confirmation button underneath it.
@@ -13,37 +13,31 @@ export function bindGroupKeys(bar, {active, tap, hold, resetPair}) {
     press = null;
   }
 
-  function start(index, source, point) {
+  function start(button, onTap, onHold, source, point) {
     cancel();
     if (!active()) return;
-    const button = bar.children[index];
     button.classList.add('holding');
     const timer = setTimeout(() => {
       cancel();
       resetPair();
-      if (active()) hold(index);
+      if (button.isConnected && active()) onHold();
     }, holdMs);
-    press = {index, button, source, point, timer};
+    press = {button, onTap, source, point, timer};
   }
 
   function release(source) {
     if (source !== press?.source) return;
-    const {index} = press;
+    const {button, onTap} = press;
     cancel();
-    if (active()) tap(index);
+    if (button.isConnected && active()) onTap();
   }
 
-  bar.style.setProperty('--hold-ms', holdMs + 'ms');
-  for (let i = 0; i < groupLimit; ++i) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'group-number';
-    button.textContent = String(i + 1);
+  function bindButton(button, onTap, onHold) {
     button.addEventListener('pointerdown', event => {
       if (event.button !== 0 || !event.isPrimary) return;
       event.preventDefault();
       button.setPointerCapture(event.pointerId);
-      start(i, event.pointerId, {x:event.clientX, y:event.clientY});
+      start(button, onTap, onHold, event.pointerId, {x:event.clientX, y:event.clientY});
     });
     button.addEventListener('pointermove', event => {
       if (press?.source !== event.pointerId) return;
@@ -57,11 +51,20 @@ export function bindGroupKeys(bar, {active, tap, hold, resetPair}) {
     }
     // Keyboard activation and accessibility tools can issue a standalone click.
     button.addEventListener('click', event => {
-      if (event.detail === 0 && active()) tap(i);
+      if (event.detail === 0 && active()) onTap();
     });
+    button.addEventListener('contextmenu', event => event.preventDefault());
+  }
+
+  bar.style.setProperty('--hold-ms', holdMs + 'ms');
+  for (let i = 0; i < groupLimit; ++i) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'group-number';
+    button.textContent = String(i + 1);
+    bindButton(button, () => tap(i), () => hold(i));
     bar.append(button);
   }
-  bar.addEventListener('contextmenu', event => event.preventDefault());
 
   // Register before map controls consume pointerdown in the capture phase.
   window.addEventListener('pointerdown', event => {
@@ -73,9 +76,10 @@ export function bindGroupKeys(bar, {active, tap, hold, resetPair}) {
     if (!active() || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
         !/^[1-9]$/.test(event.key) || Number(event.key) > groupLimit) return;
     event.preventDefault();
-    if (!event.repeat) start(Number(event.key) - 1, event.code || event.key);
+    const i = Number(event.key) - 1;
+    if (!event.repeat) start(bar.children[i], () => tap(i), () => hold(i), event.code || event.key);
   });
   window.addEventListener('keyup', event => release(event.code || event.key));
   window.addEventListener('blur', cancel);
-  return {cancel};
+  return {cancel, bindButton};
 }

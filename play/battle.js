@@ -7,8 +7,9 @@ import {commandLabel, commandReason, currentLanguage, missionLabel, setLanguage,
 import {commandDescription} from './command-descriptions.js';
 import {createMusicLoop} from './music-loop.js';
 import {miniTile} from './minimap.js';
-import {boxSelection, emptyGroups, groupSelected, groupTaps, memberLimit, groupSelection, livingGroups, recallGroup} from './control-groups.js';
-import {bindGroupKeys} from './group-input.js';
+import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps,
+  livingGroups, memberLimit, nearbySelection, overlaps, recallGroup} from './control-groups.js';
+import {bindGroupKeys, holdMs} from './group-input.js';
 import {createMusicFade} from './music-fade.js';
 
 const byId = id => document.getElementById(id);
@@ -165,8 +166,6 @@ function createInterface({
   const touchRadius = () => Math.min(12, Math.ceil(7 * view.width / getRect().width));
   const selectable = unit => unit.hp > 0 && !unit.dying;
   const groupSelectable = unit => unit.owner === world.player && unit.rectSelectable;
-  const overlaps = (unit, left, top, right, bottom) => unit.x < right && unit.x + unit.width > left &&
-    unit.y < bottom && unit.y + unit.height > top;
 
   function touchTapSubject({x, y}) {
     if (!view) return undefined;
@@ -187,6 +186,16 @@ function createInterface({
     return found?.id;
   }
 
+  function selectedFighter(id) {
+    return !world.demo && world.selection.includes(id) &&
+      world.units.some(u => u.id === id && selectable(u) && groupSelectable(u));
+  }
+
+  function deselectUnit(id) {
+    if (action.target() || action.placement() || !selectedFighter(id)) return;
+    send({op:'selectIds', ids:world.selection.filter(member => member !== id), silent:true});
+  }
+
   function inspectDemo(x, y) {
     demoSelection = touchTapSubject({x, y});
     world = {...world, selection:demoSelection == null ? [] : [demoSelection], sounds:[]};
@@ -202,7 +211,7 @@ function createInterface({
     const leader = world.units.find(unit => unit.id === id);
     if (!leader) return false;
     const priorSelection = restoreSelection ? remembered : world.selection;
-    if (leader.transport && world.units.some(unit =>
+    if (leader.transport && !priorSelection.includes(id) && world.units.some(unit =>
       priorSelection.includes(unit.id) && unit.canBoardTransport && selectable(unit))) {
       // Use the transport's footprint even if the tap landed in its touch margin.
       const x = leader.x + leader.width / 2, y = leader.y + leader.height / 2;
@@ -232,21 +241,7 @@ function createInterface({
       send({op:'selectIds', ids:party, silent:restoreSelection});
       return true;
     }
-    const {x, y} = view.visibleGlobal;
-    const radius = Math.max(14, Math.ceil(view.width / world.tileSize)) - 1;
-    const neighbors = world.units.filter(unit => unit.id !== id && unit.kind === leader.kind &&
-      selectable(unit) && groupSelectable(unit) &&
-      overlaps(unit, x, y, x + view.width, y + view.height)).map(unit => {
-      const dx = unit.tileX - leader.tileX, dy = unit.tileY - leader.tileY;
-      const ring = Math.max(Math.abs(dx), Math.abs(dy));
-      // Original BNE scans each square ring east, south, west, then north.
-      const step = dy === -ring ? dx + ring : dx === ring ? 3 * ring + dy :
-        dy === ring ? 5 * ring - dx : 7 * ring - dy;
-      return {id:unit.id, ring, step};
-    }).filter(unit => unit.ring <= radius)
-      .sort((a, b) => a.ring - b.ring || a.step - b.step);
-    send({op:'selectIds', ids:[id, ...neighbors.slice(0, memberLimit - 1).map(unit => unit.id)],
-      silent:restoreSelection});
+    send({op:'selectIds', ids:nearbySelection(world, leader, view, priorSelection), silent:restoreSelection});
     return true;
   }
 
@@ -320,6 +315,14 @@ function createInterface({
     nativeButton,
     touchTapSubject,
     handleSameUnitDoubleTap,
+    unitHoldMs: holdMs,
+    selectedFighter,
+    selectedUnitAt(point) {
+      if (!world.selection.length) return;
+      const id = touchTapSubject(point);
+      if (selectedFighter(id)) return id;
+    },
+    deselectUnit,
     panTiles(dx, dy) { panPixels(dx * 32, dy * 32, performance.now()); },
     beginPan: (...args) => camera.begin(...args),
     panPixels,
@@ -1576,7 +1579,11 @@ async function start() {
     updateHealth(unit);
     meter.append(bar);
     portrait.append(art.portrait(unit.kind, unit.colour), meter);
-    portrait.addEventListener('click', onClick);
+    if (adapter.input.selectedFighter(unit.id)) {
+      groupKeys.bindButton(portrait, onClick, () => adapter.input.deselectUnit(unit.id));
+    } else {
+      portrait.addEventListener('click', onClick);
+    }
     return portrait;
   }
 
@@ -1831,7 +1838,7 @@ async function start() {
       writeGroup(index, ids);
       return;
     }
-    const replacing = ids.length > 0;
+    const replacing = ids.length > 0 && !groupSelected(group, world);
     const title = groupCaption(replacing ? 'Overwrite group {n}?' : 'Remove group {n}?', index + 1);
     const contents = replacing
       ? [groupPreview(group, 'Current'), groupPreview(ids, 'New')]
@@ -1863,7 +1870,7 @@ async function start() {
       notice = {message:t('The group is inside a building or transport.'), until:performance.now() + 2200};
     } else if (!shownGroupHint && action === 'select') {
       shownGroupHint = true;
-      notice = {group:true, message:t('Hold with nothing selected to remove.'), until:performance.now() + 1900};
+      notice = {group:true, message:t('Hold this number to remove the group.'), until:performance.now() + 1900};
     }
     const selected = groupSelected(group, adapter.world);
     if (!selected && (target.ids.length || adapter.world.selection.length)) {

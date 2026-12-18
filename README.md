@@ -36,11 +36,15 @@ Each selection box adds friendly units to your current party, up to nine.
 On touch screens tap once, then drag from near that spot. With a mouse,
 drag with the right button. Tap empty ground to clear the party or tap an
 individual unit or building to start over. Buildings form separate parties.
+Double-tap a selected unit on the map to add nearby visible units of the
+same type that you own. Hold a selected unit or its portrait to deselect
+just that unit. These gestures leave saved groups intact.
 
 Six fixed buttons below the minimap also respond to keys **1–6**.
-Hold a number to save the current selection. Replacing a group shows both
-rosters for confirmation. Clear your selection and hold the number to remove
-the shortcut. Tap once to select, then tap again to center the camera.
+Hold an empty number to save the current selection. Hold a filled number
+with that group selected or with nothing selected to confirm removal of
+the shortcut. A different selection shows both rosters before replacement.
+Tap once to select, then tap again to center the camera.
 Double-tapping also centers it. A red or blue button is occupied, and a gold
 rim marks the current selection. Losing a group frees only its own slot.
 **Continue** restores slots 1–6, including gaps.

@@ -29,6 +29,28 @@ export function boxSelection(world, candidates, prior = world.selection) {
   return candidates.length ? [candidates.at(-1).id] : prior;
 }
 
+export const overlaps = (unit, left, top, right, bottom) => unit.x < right && unit.x + unit.width > left &&
+  unit.y < bottom && unit.y + unit.height > top;
+
+// The first tap may have temporarily isolated the leader. Start from the
+// selection before that tap and fill only the free places, nearest first.
+export function nearbySelection(world, leader, view, prior = world.selection) {
+  const {x, y} = view.visibleGlobal;
+  const radius = Math.max(14, Math.ceil(view.width / world.tileSize)) - 1;
+  const neighbors = world.units.filter(unit => unit.id !== leader.id && unit.kind === leader.kind &&
+    own(world, unit) && unit.rectSelectable &&
+    overlaps(unit, x, y, x + view.width, y + view.height)).map(unit => {
+    const dx = unit.tileX - leader.tileX, dy = unit.tileY - leader.tileY;
+    const ring = Math.max(Math.abs(dx), Math.abs(dy));
+    // Original BNE scans each square ring east, south, west, then north.
+    const step = dy === -ring ? dx + ring : dx === ring ? 3 * ring + dy :
+      dy === ring ? 5 * ring - dx : 7 * ring - dy;
+    return {unit, ring, step};
+  }).filter(unit => unit.ring <= radius)
+    .sort((a, b) => a.ring - b.ring || a.step - b.step);
+  return boxSelection(world, neighbors.map(entry => entry.unit), prior);
+}
+
 export const emptyGroups = () => Array(groupLimit).fill(null);
 
 export function livingGroups(groups, world) {

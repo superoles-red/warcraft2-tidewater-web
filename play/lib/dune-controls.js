@@ -29,7 +29,7 @@
     if (typeof getCanvasRect !== 'function') throw new TypeError('Missing canvas geometry callback');
     let enabled = false, destroyed = false, gesture = null;
     let selectedCommand = null, commandTimer = null, buildingTarget = null;
-    let touchTap = null;
+    let touchTap = null, mouseSubject;
     const held = new Set();
     let lastNative = {x: 320, y: 240};
     const idOf = event => event.id ?? event.pointerId ?? 'mouse';
@@ -125,6 +125,28 @@
         commandTimer = null;
       }
     }
+    function stopUnitHold(g) {
+      if (g?.unitTimer == null) return;
+      (api.clearSchedule || global.clearTimeout)(g.unitTimer);
+      g.unitTimer = null;
+    }
+    function armUnitHold(g) {
+      if (g.button !== 0 || g.mode !== 'pending' || g.targetPendingAtStart || !inWorld(g.origin)) return;
+      const id = api.selectedUnitAt?.(nativePoint(g.origin));
+      if (id == null) return;
+      // Remember the pressed unit even if it walks away. Consume release so
+      // lifting the finger cannot select whoever moved underneath it.
+      g.unitTimer = (api.schedule || global.setTimeout)(() => {
+        if (gesture !== g || g.mode !== 'pending') return;
+        g.unitTimer = null;
+        g.mode = 'unit-held';
+        const current = state();
+        if (startAllowed(current) && !current.targetPending && !current.buildingPending &&
+            gestureGeometryValid(g.origin)) {
+          api.deselectUnit(id);
+        }
+      }, api.unitHoldMs);
+    }
     function rawCommand(event) {
       if(!commandMode() || typeof api.getHudCommand !== 'function')return null;
       try{return api.getHudCommand(event,getCanvasRect()) ?? null;}
@@ -156,6 +178,7 @@
       const ownedV15=commandMode() || gesture?.pixelPan || gesture?.mode?.startsWith('hud-');
       try{for(const button of [...held])release(button);}
       finally{
+        stopUnitHold(gesture);
         stopCommandTimer();gesture=null;
         if(ownedV15 && stopPan)api.stopPan?.();
         if(clearCommand)selectCommand(null);
@@ -174,14 +197,14 @@
         }
       }finally{finishGesture({clearCommand:true});}
     }
-    function hudGeometryValid(g) {
+    function gestureGeometryValid(g) {
       if(!sameGeometry(geometry(),g.geometry))return false;
       let rect;try{rect=getCanvasRect();}catch(_){return false;}
-      return rect && ['left','top','width','height'].every(k=>rect[k]===g.canvasRect[k]);
+      return rect && sameCanvas(rect, g.canvasRect);
     }
     function finishHudPlacement(g) {
       const current=state();
-      if(!hudGeometryValid(g) || contextToken()!==g.command.contextToken || !startAllowed(current)) {
+      if(!gestureGeometryValid(g) || contextToken()!==g.command.contextToken || !startAllowed(current)) {
         abortHudPlacement(g);return;
       }
       if(current.buildingPending!==true)return;
@@ -194,7 +217,7 @@
     function waitForPlacement(g) {
       commandTimer=null;
       if(gesture!==g)return;
-      if(!commandMode() || !enabled || destroyed || !hudGeometryValid(g) ||
+      if(!commandMode() || !enabled || destroyed || !gestureGeometryValid(g) ||
         contextToken()!==g.command.contextToken || !startAllowed(state())) {
         abortHudPlacement(g);return;
       }
@@ -226,7 +249,7 @@
       const g=gesture;if(!g || idOf(event)!==g.id)return false;
       if(g.released)return true; // An asynchronous ghost may not move a latched drop.
       g.lastEvent=event;
-      if(!commandMode() || !hudGeometryValid(g) || !startAllowed(state())) {
+      if(!commandMode() || !gestureGeometryValid(g) || !startAllowed(state())) {
         abortHudPlacement(g);return true;
       }
       if(g.mode==='hud-blocked' || g.mode==='hud-cancelled')return true;
@@ -323,6 +346,7 @@
     function cancel() {
       // Only release buttons owned by this adapter, never unrelated native UI input.
       clearTouchTap();
+      mouseSubject = undefined;
       finishGesture({clearCommand:true});
     }
     function cancelPlacementProjection() {
@@ -345,6 +369,8 @@
     function down(event) {
       if (gesture) return event.button === 0 || event.button === 2;
       const previousTap = clearTouchTap();
+      const doubleClickSubject = event.detail === 2 ? mouseSubject : undefined;
+      mouseSubject = undefined;
       if(commandMode() && event.button===0 && enabled && !destroyed) {
         const command=rawCommand(event);
         if(command!==null){
@@ -387,13 +413,14 @@
         mode:building?(explicitBuilding?(event.button===0?'building-aim':'building-cancel'):
           (event.button===0?'placement':'placement-cancel')):'pending', origin: p, last: p,
         remainderX: 0, remainderY: 0, startedAt, touch, doubleTap, boxTap, restoreTouchSelection,
-        doubleTapSubject:doubleTap ? previousTap.subject : undefined,
+        doubleClickSubject, doubleTapSubject:doubleTap ? previousTap.subject : undefined,
         // A slower second touch can start a box after the first touch
         // has already selected a unit or cleared the selection.
         restoreBoxSelection:boxTap && previousTap.committed && previousTap.retainSelection,
         precedingTap:boxTap && !doubleTap ? previousTap : null,
         targetPendingAtStart: current.targetPending===true,
         placementLastValid:building?p:null,geometry:p.geometry};
+      if (commandMode()) armUnitHold(gesture);
       if(building&&!explicitBuilding)moveNative(p);
       // Deliberately no native button down until tap release or right-box threshold.
       return true;
@@ -401,6 +428,7 @@
     function move(event) {
       const g = gesture;
       if (!g || idOf(event) !== g.id) return false;
+      if (g.mode === 'unit-held') return true;
       if(g.mode.startsWith('hud-'))return moveCommand(event);
       if (['placement','placement-cancel','building-aim','building-cancel'].includes(g.mode) || g.buildingPan) {
         const current=state();
@@ -420,6 +448,7 @@
       }
       if (g.mode === 'building-aim' || g.mode === 'building-cancel') return true;
       if (g.mode === 'pending' && Math.hypot(p.clientX - g.origin.clientX, p.clientY - g.origin.clientY) > THRESHOLD) {
+        stopUnitHold(g);
         g.mode = g.button === 2 || g.boxTap ? 'box' : 'pan';
         if (g.mode === 'box') {
           const origin=commandMode()?point(g.origin,g.geometry,true):g.origin;
@@ -510,6 +539,16 @@
           // Original handlers select, order and confirm/cancel targets. A separate
           // native hit query adds the requested empty-map clear to ordinary taps.
           const button = g.button === 2 ? 1 : 0;
+          // Desktop clicks select immediately. A native double-click on an
+          // already selected unit can restore the same pre-click party as touch.
+          if (button === 0 && !g.targetPendingAtStart && !current.targetPending && retainedTouchSelection()) {
+            if (g.doubleClickSubject != null &&
+                api.handleSameUnitDoubleTap?.(g.doubleClickSubject, nativePoint(p), true)) return true;
+            if (event.detail === 1) {
+              mouseSubject = api.selectedUnitAt?.(nativePoint(p));
+              if (mouseSubject != null) api.rememberTouchSelection();
+            }
+          }
           press(button, p); release(button, p);
           if(button===0 && !g.targetPendingAtStart && !current.targetPending)
             api.clearSelectionIfEmpty?.();

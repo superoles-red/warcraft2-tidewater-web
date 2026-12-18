@@ -83,3 +83,65 @@ test('a touch box recovers the pre-tap selection only if the first tap already t
     assert.deepEqual(buttons.at(-1), ['button',0,0,160,164]);
   }
 });
+
+test('holding a selected unit consumes release and tracks its original ID even if it moves', () => {
+  for (const type of ['touch', undefined]) {
+    let timer, id = 0;
+    const removed = [];
+    const {machine, calls} = controls({}, {
+      selectedUnitAt(point) { assert.deepEqual(point, {x:30,y:40}); return id; },
+      unitHoldMs:550,
+      deselectUnit: unit => removed.push(unit),
+      schedule(callback, ms) { assert.equal(ms, 550); timer = callback; return 1; },
+    });
+    machine.down(press(45, 50, type));
+    id = 2;
+    timer();
+    machine.up(press(93, 55, type));
+    assert.deepEqual(removed, [0]);
+    assert.deepEqual(calls, []);
+    assert.equal(machine.active, false);
+  }
+});
+
+test('drag, cancellation and short clicks disarm the hold, targeting never arms it', () => {
+  for (const action of ['pan','cancel','tap','placement','target','secondary','padding']) {
+    let timer;
+    const {machine} = controls({buildingPending:action === 'placement', targetPending:action === 'target'}, {
+      selectedUnitAt: () => 3, unitHoldMs:550,
+      deselectUnit: () => assert.fail(action),
+      schedule(callback) { timer = callback; return 1; },
+      clearSchedule() { timer = null; },
+    });
+    const start = {...press(action === 'padding' ? 18 : 45, 50), button:action === 'secondary' ? 2 : 0};
+    machine.down(start);
+    assert.equal(!!timer, ['pan','cancel','tap'].includes(action));
+    const stale = timer;
+    if (action === 'pan') machine.move(press(80, 50));
+    else if (action === 'cancel') machine.cancel();
+    else machine.up(start);
+    assert.ok(!timer);
+    stale?.();
+    machine.cancel();
+  }
+});
+
+test('a native double-click restores the pre-click party only for a previously selected unit', () => {
+  for (const id of [0, undefined]) {
+    const saved = [], doubles = [];
+    const {machine, calls} = controls({}, {
+      retainsTouchSelection: () => true,
+      selectedUnitAt: () => id, unitHoldMs:550,
+      rememberTouchSelection: () => saved.push(id),
+      handleSameUnitDoubleTap(...args) { doubles.push(args); return true; },
+    });
+    for (const detail of [1,2]) {
+      const click = {...press(45, 50), detail};
+      machine.down(click);
+      machine.up(click);
+    }
+    assert.deepEqual(saved, id == null ? [] : [id]);
+    assert.deepEqual(doubles, id == null ? [] : [[id, {x:30,y:40}, true]]);
+    assert.equal(calls.filter(([name]) => name === 'button').length, id == null ? 4 : 2);
+  }
+});
