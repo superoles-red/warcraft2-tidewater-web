@@ -1,5 +1,5 @@
 // BEGIN GENERATED SHELL
-const BUILD = 'e8bf96553b5363ad';
+const BUILD = 'ca7ba88a6f242455';
 const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
@@ -27,7 +27,7 @@ const FILES = [
   ["play/checkpoint-store.js","sha256-mwzFvJl7D768al7urptUNf7Qf8t0YAJAr288KfGrwBs="],
   ["play/chunk-cache.js","sha256-kThMueKM1e7otrmcOEgBtX/+UiFvfEjVl3Nt3rI3Q0w="],
   ["play/command-descriptions.js","sha256-yllEuj8w60Lke3AqOFDjJK2iSME2kKT5vXrYe418osU="],
-  ["play/control-groups.js","sha256-CwSCiuyrCj9Vs2S4C2b7sqwCsq77TR1FE+uh1qiAI2E="],
+  ["play/control-groups.js","sha256-SeSn3JRpD2f2PiheWoNeokfgGVbWsJJx/bKX3HzYk8k="],
   ["play/engine.js","sha256-/QPc9WzoBSEFIusKxRBBlu8HfGlRNmRzNg7pgl0teWU="],
   ["play/files-ui.js","sha256-ZpfOYs7QY3C9VN9j+zdpR4uzj+yp5qhd2EwVlI40lrs="],
   ["play/finale-ui.css","sha256-jMK7rTHY2Wx18LLX1PsKcwBTHznXQQx9i6PvXiM50f0="],

@@ -11,16 +11,16 @@ export function groupSelection(world) {
   return ids.every(id => world.units.some(u => u.id === id && own(world, u))) ? [...ids] : [];
 }
 
-// Box selection extends a compatible party. Keep the existing order so a
-// full rectangle cannot push previously selected members out of the party.
+// Troops take priority over buildings in both the box and the old selection.
+// Drop buildings before counting slots, even when all nine were selected.
 export function boxSelection(world, candidates, prior = world.selection) {
   const current = prior.map(id => world.units.find(u => u.id === id))
-    .filter(u => u && own(world, u) && (u.rectSelectable || u.building));
+    .filter(u => u && own(world, u));
   const friendly = candidates.filter(u => own(world, u));
-  const buildings = current.length ? current[0].building : !friendly.some(u => u.rectSelectable);
-  const additions = friendly.filter(u => buildings ? u.building : u.rectSelectable);
-  const ids = new Set(current.map(u => u.id));
-  for (const unit of additions) {
+  const mobile = u => u.rectSelectable && !u.building;
+  const include = current.some(mobile) || friendly.some(mobile) ? mobile : u => u.building;
+  const ids = new Set(current.filter(include).map(u => u.id));
+  for (const unit of friendly.filter(include)) {
     if (ids.size >= memberLimit) break;
     ids.add(unit.id);
   }

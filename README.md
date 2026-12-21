@@ -45,6 +45,8 @@ shows the current mission or scenario.
 ### Battle groups
 
 Each selection box adds friendly units to your current party, up to nine.
+If buildings are selected, boxing even one of your units clears the buildings
+and starts a new party. A box containing only buildings keeps a troop party intact.
 On touch screens tap once, then drag from near that spot. With a mouse,
 drag with the right button. Tap empty ground to clear the party or tap an
 individual unit or building to start over. Buildings form separate parties.

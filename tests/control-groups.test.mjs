@@ -110,7 +110,19 @@ test('building boxes accumulate separately and a fresh mixed box prioritizes mob
   assert.deepEqual(boxSelection(w, [other], [6]), [6,8]);
   assert.deepEqual(boxSelection(w, [other]), [1,3]);
   assert.deepEqual(boxSelection(w, [w.units[0],other], []), [1]);
-  assert.deepEqual(boxSelection(w, [w.units[0]], [6]), [6]);
+  assert.deepEqual(boxSelection(w, [w.units[0]], [6]), [1]);
+});
+
+test('a box with friendly troops replaces all selected buildings and starts a new party', () => {
+  const buildings = Array.from({length:9}, (_, i) => unit(10+i, {building:true, rectSelectable:false}));
+  const w = {...world, units:[...world.units, ...buildings], selection:buildings.map(u => u.id)};
+  const [first, enemy, second, dying, dead] = w.units;
+  assert.deepEqual(boxSelection(w, [enemy, dying, dead]), w.selection);
+  const party = boxSelection(w, [buildings[0], second, enemy, first, second, buildings[1]]);
+  assert.deepEqual(party, [3,1]);
+  assert.deepEqual(boxSelection(w, [buildings[1]], party), [3,1]);
+  assert.deepEqual(boxSelection(w, [first], boxSelection(w, [second])), [3,1]);
+  assert.deepEqual(w.selection, buildings.map(u => u.id));
 });
 
 test('double tap adds only nearby visible friends of the selected type, even after a delayed first tap', () => {
