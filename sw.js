@@ -1,5 +1,5 @@
 // BEGIN GENERATED SHELL
-const BUILD = '6a8dc70cdec016fc';
+const BUILD = 'e8bf96553b5363ad';
 const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
@@ -10,7 +10,7 @@ const FILES = [
   ["game-package-profile.json","sha256-9rsgFhKSt4unEDRAyCc+lepi773UIzEBHudDRj9TGbQ="],
   ["game-package-versions.json","sha256-gqAXxofuJii5f+0cTQ1vN4tEahQK1AZiVCZJhCzlUzU="],
   ["index.html","sha256-STttOGVswrW3ZSS7+UFhfT0mmVsFtPF6z/ljfXTZzpY="],
-  ["js/game-package.js","sha256-joT6QPxcwItcPpQ/q+ccMOpRXhEy7WwHgFB7yjziN4Y="],
+  ["js/game-package.js","sha256-G4Gjfw62qL4YNSZv/sc5F9nZe1UOTX81bLx6rumojV8="],
   ["js/game-zip.mjs","sha256-7rPThK9CTNmFm84nD1g7S8oBkq1XeZfv4vNYYC/bFGE="],
   ["js/intake.js","sha256-k4KMNE1Dpq6U3/pqI6u8wH8mAdTmkjNCy45vzL5X1tU="],
   ["js/share-build.mjs","sha256-vpH4H1Mmq2KJQ8UUQy4It8aA6hxu1XJH3u3xGzThsPI="],
@@ -123,50 +123,77 @@ async function matchesIntegrity(response, expected) {
   return expected === 'sha256-' + btoa(String.fromCharCode(...new Uint8Array(digest)));
 }
 
-async function installShell() {
-  if (!validBuild(BUILD) || FILES.length === 0) throw Error('Warcraft II shell not built');
-  const names = await caches.keys();
-  const previous = [];
-  for (const key of names) {
-    if (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) {
-      const data = await marker(key, READY);
-      if (data?.files) previous.push({name: key, files: new Map(data.files)});
+const expectedFiles = new Map(FILES);
+async function fillFile(cache, path, integrity, previous) {
+  const url = canonical(path);
+  for (const item of previous) {
+    if (item.files.get(path) !== integrity) continue;
+    const cached = await caches.match(url, {cacheName: item.name});
+    if (await matchesIntegrity(cached, integrity)) {
+      await cache.put(url, cached);
+      return;
     }
   }
+  const request = new URL(url);
+  request.searchParams.set('__wc2_build', BUILD);
+  for (let attempt = 0; ; ++attempt) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      if (attempt) request.searchParams.set('retry', String(attempt));
+      const response = await fetch(request, {cache: 'reload', integrity, signal: controller.signal});
+      if (!await matchesIntegrity(response, integrity)) throw Error('Cannot verify ' + path);
+      await cache.put(url, response);
+      return;
+    } catch (error) {
+      if (attempt || error.name === 'QuotaExceededError') throw error;
+    } finally { clearTimeout(timer); }
+  }
+}
+
+async function completeShell(repair) {
+  if (!validBuild(BUILD) || FILES.length === 0) throw Error('Warcraft II shell not built');
   const cache = await caches.open(CACHE_NAME);
   const alreadyReady = (await marker(CACHE_NAME, READY))?.build === BUILD;
+  // A registration can outlive some or all of its CacheStorage entries.
+  // Check URLs, not response bodies, on the normal navigation path.
+  const present = new Set((await cache.keys()).map(key => key.url));
+  const missing = FILES.filter(([path]) => !present.has(canonical(path)));
+  if (alreadyReady && !missing.length) return;
+  const previous = [];
+  for (const key of await caches.keys()) {
+    if (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) {
+      const data = await marker(key, READY);
+      if (Array.isArray(data?.files)) previous.push({name: key, files: new Map(data.files)});
+    }
+  }
+  if (!alreadyReady && present.size) previous.unshift({name: CACHE_NAME, files: expectedFiles});
+  const needed = alreadyReady ? missing : FILES;
   try {
-    for (let offset = 0; offset < FILES.length; offset += 6) {
+    for (let offset = 0; offset < needed.length; offset += 6) {
       // Wait for every writer before cleaning up a failed batch.
-      const results = await Promise.allSettled(FILES.slice(offset, offset + 6).map(async ([path, integrity]) => {
-        const url = canonical(path);
-        for (const item of previous) {
-          if (item.files.get(path) !== integrity) continue;
-          const cached = await caches.match(url, {cacheName: item.name});
-          if (await matchesIntegrity(cached, integrity)) {
-            await cache.put(url, cached);
-            return;
-          }
-        }
-        // Request/SRI verifies the shell, including the pinned WASM, before it
-        // can replace an already working installation.
-        const request = new URL(url);
-        request.searchParams.set('__wc2_build', BUILD);
-        const response = await fetch(request, {cache: 'reload', integrity});
-        if (!response.ok || response.type === 'opaque') throw Error('Cannot cache ' + path);
-        await cache.put(url, response);
-      }));
+      const results = await Promise.allSettled(needed.slice(offset, offset + 6)
+        .map(([path, integrity]) => fillFile(cache, path, integrity, previous)));
       const failed = results.find(result => result.status === 'rejected');
       if (failed) throw failed.reason;
     }
     await cache.put(READY, new Response(JSON.stringify({build: BUILD, files: FILES})));
   } catch (error) {
-    if (!alreadyReady) await caches.delete(CACHE_NAME);
+    if (!repair && !alreadyReady) await caches.delete(CACHE_NAME);
     throw error;
   }
+}
+
+let repairing;
+function repairShell() {
+  return repairing ??= completeShell(true).finally(() => { repairing = undefined; });
+}
+
+let strandedClient;
+async function installShell() {
+  await completeShell(false);
   const active = self.registration.active;
-  // An old onboarding-only worker has no release marker and no running games.
-  if (!active || previous.length === 0) {
+  if (!active) {
     await self.skipWaiting();
     return;
   }
@@ -175,7 +202,19 @@ async function installShell() {
   const windows = await controlledWindows();
   if (windows.some(client => playDocument(new URL(client.url).pathname))) return;
   const info = await ask(active, 'WC2_SHELL_INFO');
-  if (!await sourceCache(info?.build)) return;
+  // The pre-repair worker returns plain text on a missing home page. Only
+  // retry that one stranded launch, never an importer or a running game.
+  if (validBuild(info?.build) && windows.length === 1 && windows[0].url === SCOPE.href &&
+      !await caches.match(canonical('index.html'), {cacheName: CACHE_PREFIX + info.build})) {
+    strandedClient = windows[0].id;
+    await self.skipWaiting();
+    return;
+  }
+  if (!await sourceCache(info?.build)) {
+    // The old document can be a plain error response with no update UI.
+    if (validBuild(info?.build)) await self.skipWaiting();
+    return;
+  }
   await writePins({previous: info.build, clients: {}});
   await self.skipWaiting();
 }
@@ -260,6 +299,14 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
     }
   }
   await self.clients.claim();
+  if (strandedClient) {
+    const client = await self.clients.get(strandedClient);
+    strandedClient = undefined;
+    if (client?.url === SCOPE.href && client.navigate) {
+      // The navigation can only finish after activation has completed.
+      client.navigate(SCOPE.href).catch(() => {});
+    }
+  }
 })()));
 
 async function mediaRange(response, range) {
@@ -295,6 +342,20 @@ async function localAsset(url, request) {
   return range ? mediaRange(response, range) : response;
 }
 
+function recoveryPage() {
+  const html = `<!doctype html><html><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Warcraft II</title><style>body{background:#12100d;color:#f8eacb;font:17px/1.5 system-ui;
+  margin:15vh auto;padding:24px;max-width:26em}button{font:inherit;padding:12px 24px}</style>
+  <h1>Warcraft II</h1><p>Для восстановления игры нужен интернет. Подключитесь к сети и повторите попытку.</p>
+  <button onclick="location.reload()">Повторить</button>
+  <script>if(!/^ru/i.test(navigator.language)){
+  document.querySelector('p').textContent='Connect to the internet to restore the game, then try again.';
+  document.querySelector('button').textContent='Try again';}
+  navigator.serviceWorker.getRegistration().then(r=>r?.update()).catch(()=>{});</script></html>`;
+  return new Response(html, {status: 503, headers: {'Content-Type':'text/html; charset=utf-8', 'Cache-Control':'no-store'}});
+}
+
 async function serve(event, url) {
   const path = url.pathname;
   const name = path.slice(SCOPE.pathname.length);
@@ -306,6 +367,7 @@ async function serve(event, url) {
   // while a new worker claims a tab that already has the old game's DOM.
   const pins = await versionPins();
   if (request.mode === 'navigate' && (path === ROOT || path === SCOPE.pathname || playDocument(path))) {
+    try { await repairShell(); } catch { return recoveryPage(); }
     const game = playDocument(path);
     if (game && !await packageReady()) return Response.redirect(canonical('?manage=1#add-files'));
     if (game && path === SCOPE.pathname + 'play') return Response.redirect(canonical('play/index.html'));
@@ -314,11 +376,15 @@ async function serve(event, url) {
       await writePins(pins);
     }
     return await caches.match(canonical(game ? 'play/index.html' : 'index.html'), {cacheName: CACHE_NAME}) ||
-      new Response('The offline shell is incomplete.', {status: 503});
+      recoveryPage();
   }
   const build = event.clientId ? pins.clients[event.clientId] || pins.previous || BUILD : BUILD;
   const cached = await caches.match(url.href, {cacheName: CACHE_PREFIX + build});
   if (cached) return cached;
+  if (build === BUILD && expectedFiles.has(name)) {
+    await fillFile(await caches.open(CACHE_NAME), name, expectedFiles.get(name), []);
+    return await caches.match(url.href, {cacheName: CACHE_NAME}) || Response.error();
+  }
   if (name.startsWith('play/')) return new Response('This file is not in the installed shell.', {status: 404});
   return fetch(request);
 }

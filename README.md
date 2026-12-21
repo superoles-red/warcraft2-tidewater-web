@@ -18,6 +18,18 @@ this device. Keep the personal ZIP in Files or iCloud Drive as your backup. The
 package includes the original pilot's compact audio and video, scenarios and
 Russian media. Change language in the game's settings without another download.
 
+### Recover an installed game
+
+If the old version displays “The offline shell is incomplete.”, open the same
+Home Screen icon online and wait for the update. If the message stays on screen,
+close the app from the app switcher and reopen it. Keep the icon and website
+data to protect local saves. Use **Add game ZIP** with the original Tidewater
+archive only if requested.
+
+The app restores missing shell files using the build's integrity checks.
+If only the package metadata was lost, it verifies the remaining files locally
+before reconnecting them. The repair does not modify saved games.
+
 Use **Files → Update** to check for a new shell. The shell updates separately
 from the ZIP and applies on a safe menu screen. **Replace Game ZIP** opens the
 local file picker. **Export Save** and **Import Save** transfer campaign progress

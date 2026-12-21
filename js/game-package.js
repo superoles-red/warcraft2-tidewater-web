@@ -60,11 +60,54 @@ async function readInstalledMarker() {
   return null;
 }
 
+async function containsPackage(cache, profile) {
+  const present = new Set((await cache.keys()).map(key => key.url));
+  return profile.files.every(entry => present.has(new URL('play/' + entry.path, scope).href));
+}
+
+async function recoverPackage(profiles) {
+  // Reconnect a surviving data cache after loss of the separate metadata.
+  // A partially imported or unverified candidate must never become active.
+  for (const name of (await caches.keys()).reverse()) {
+    if (!name.startsWith(dataPrefix)) continue;
+    const cache = await caches.open(name);
+    for (const profile of profiles) {
+      if (!await containsPackage(cache, profile)) continue;
+      let valid = true;
+      for (let i = 0; valid && i < profile.files.length; i += batchSize) {
+        const results = await Promise.all(profile.files.slice(i, i + batchSize).map(async entry => {
+          const file = await cache.match(new URL('play/' + entry.path, scope));
+          return file?.ok && matchesEntry(await file.arrayBuffer(), entry);
+        }));
+        valid = results.every(Boolean);
+      }
+      if (!valid) continue;
+      const marker = await writeMarker(profile, name);
+      await notifyPackageChanged();
+      return marker;
+    }
+  }
+  return null;
+}
+
+async function checkInstalled(marker, profiles) {
+  const profile = profiles.find(item => item.fingerprint === marker?.fingerprint);
+  if (!profile) return null;
+  const cache = await caches.open(marker.cacheName);
+  return await containsPackage(cache, profile) &&
+    await cache.match(new URL('play/game/War2Dat.mpq', scope)) ? marker : null;
+}
+
 export async function readGamePackage() {
   const marker = await readInstalledMarker();
-  if (!marker || !(await packageProfiles()).some(profile => profile.fingerprint === marker.fingerprint)) return null;
-  const core = await caches.match(new URL('play/game/War2Dat.mpq', scope), {cacheName: marker.cacheName});
-  return core ? marker : null;
+  if (!marker && !(await caches.keys()).some(name => name.startsWith(dataPrefix))) return null;
+  const profiles = await packageProfiles();
+  if (marker) return checkInstalled(marker, profiles);
+  const recover = async () => {
+    const current = await readInstalledMarker();
+    return current ? checkInstalled(current, profiles) : recoverPackage(profiles);
+  };
+  return navigator.locks ? navigator.locks.request(metadataName, recover) : recover();
 }
 
 export async function exportGameZip(options) {
@@ -151,6 +194,12 @@ async function readDirectory(file, profile) {
   return entries;
 }
 
+async function matchesEntry(bytes, entry) {
+  if (bytes.byteLength !== entry.bytes) return false;
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('') === entry.sha256;
+}
+
 async function storeEntry(file, cache, entry) {
   const local = await viewOf(file, entry.start, entry.body - entry.start);
   if (local.getUint32(0, true) !== 0x04034b50 || local.getUint32(6, true) !== 0 ||
@@ -160,9 +209,7 @@ async function storeEntry(file, cache, entry) {
     throw packageError('invalidArchive');
   }
   const blob = file.slice(entry.body, entry.end);
-  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-  if (hash !== entry.sha256) throw packageError('invalidContent');
+  if (!await matchesEntry(await blob.arrayBuffer(), entry)) throw packageError('invalidContent');
   const suffix = entry.path.slice(entry.path.lastIndexOf('.') + 1);
   await cache.put(new URL('play/' + entry.path, scope), new Response(blob, {
     headers: {
@@ -172,19 +219,28 @@ async function storeEntry(file, cache, entry) {
   }));
 }
 
+async function writeMarker(profile, cacheName) {
+  const marker = {
+    version,
+    fingerprint: profile.fingerprint,
+    cacheName,
+    files: profile.files.length,
+    totalBytes: profile.totalBytes,
+    languagePacks: {ru: {bytes: profile.languagePacks.ru.bytes, installed: true}},
+  };
+  const metadata = await caches.open(metadataName);
+  await metadata.put(metadataKey, new Response(JSON.stringify(marker), {
+    headers: {'Content-Type': 'application/json'},
+  }));
+  return marker;
+}
+
 async function publishCandidate(file, profile, onProgress) {
   const entries = await readDirectory(file, profile);
   const previous = await readInstalledMarker();
   const cacheName = dataPrefix + crypto.randomUUID();
   const cache = await caches.open(cacheName);
-  const marker = {
-    version,
-    fingerprint: profile.fingerprint,
-    cacheName,
-    files: entries.length,
-    totalBytes: profile.totalBytes,
-    languagePacks: {ru: {bytes: profile.languagePacks.ru.bytes, installed: true}},
-  };
+  let marker;
   try {
     onProgress?.({loaded: 0, total: entries.length});
     for (let start = 0; start < entries.length; start += batchSize) {
@@ -194,10 +250,7 @@ async function publishCandidate(file, profile, onProgress) {
       if (error) throw error.reason;
       onProgress?.({loaded: start + batch.length, total: entries.length});
     }
-    const metadata = await caches.open(metadataName);
-    await metadata.put(metadataKey, new Response(JSON.stringify(marker), {
-      headers: {'Content-Type': 'application/json'},
-    }));
+    marker = await writeMarker(profile, cacheName);
   } catch (error) {
     await caches.delete(cacheName).catch(() => {});
     throw error;
