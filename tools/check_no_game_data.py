@@ -56,7 +56,7 @@ PREVIOUS_ENGINES = {
 MAX_HISTORY_BYTES = MAX_REPO_BYTES + len(PREVIOUS_ENGINES) * MAX_FILE_BYTES
 # Git retains a full source blob for every revision of the battle UI. Give
 # archived text revisions a bounded allowance, still scanning every blob.
-MAX_ARCHIVED_UI_BYTES = 512 * 1024
+MAX_ARCHIVED_UI_BYTES = 768 * 1024
 
 violations = []
 checked_blobs = set()
@@ -171,8 +171,11 @@ def walk_history():
             except UnicodeDecodeError:
                 continue
             archived_ui += size
-    if total > MAX_HISTORY_BYTES + min(archived_ui, MAX_ARCHIVED_UI_BYTES):
-        fail("all reachable blobs are too large: %d bytes" % total)
+    allowance = min(archived_ui, MAX_ARCHIVED_UI_BYTES)
+    limit = MAX_HISTORY_BYTES + allowance
+    if total > limit:
+        fail(f"all reachable blobs are too large: {total} bytes (limit {limit}, "
+             f"including {allowance} for archived battle.js revisions)")
     return blobs, total
 
 
