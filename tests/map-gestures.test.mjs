@@ -84,23 +84,51 @@ test('a touch box recovers the pre-tap selection only if the first tap already t
   }
 });
 
-test('holding a selected unit consumes release and tracks its original ID even if it moves', () => {
+test('holding a selected unit recruits neighbors by its original ID and consumes release even if it moves', () => {
   for (const type of ['touch', undefined]) {
     let timer, id = 0;
-    const removed = [];
+    const held = [];
     const {machine, calls} = controls({}, {
       selectedUnitAt(point) { assert.deepEqual(point, {x:30,y:40}); return id; },
       unitHoldMs:550,
-      deselectUnit: unit => removed.push(unit),
+      selectNearbyUnits: (...args) => held.push(args),
       schedule(callback, ms) { assert.equal(ms, 550); timer = callback; return 1; },
     });
     machine.down(press(45, 50, type));
     id = 2;
     timer();
     machine.up(press(93, 55, type));
-    assert.deepEqual(removed, [0]);
+    assert.deepEqual(held, [[0, false]]);
     assert.deepEqual(calls, []);
     assert.equal(machine.active, false);
+  }
+});
+
+test('two touch presses on the same unit toggle it unless the second press is held', () => {
+  for (const committed of [false, true]) for (const hold of [false, true]) {
+    let timer;
+    const actions = [];
+    const {machine, calls} = controls({}, {
+      retainsTouchSelection: () => true,
+      rememberTouchSelection: () => actions.push('remember'),
+      touchTapSubject: () => 7,
+      selectedUnitAt: () => 7,
+      unitHoldMs:550,
+      selectNearbyUnits(id, restore) { actions.push(['extend', id, restore]); },
+      handleSameUnitDoubleTap(id, point, restore) { actions.push(['toggle', id, restore]); return true; },
+      schedule(callback) { timer = callback; return callback; },
+      clearSchedule(callback) { if (timer === callback) timer = null; },
+    });
+    const tap = press(45, 50, 'touch');
+    machine.down(tap);
+    machine.up(tap);
+    if (committed) timer();
+    const second = {...tap, timeStamp:committed ? 175 : 55};
+    machine.down(second);
+    if (hold) timer();
+    machine.up(second);
+    assert.deepEqual(actions, [...(committed ? ['remember'] : []), [hold ? 'extend' : 'toggle', 7, committed]]);
+    assert.equal(calls.filter(([type]) => type === 'button').length, committed ? 2 : 0);
   }
 });
 
@@ -109,7 +137,7 @@ test('drag, cancellation and short clicks disarm the hold, targeting never arms 
     let timer;
     const {machine} = controls({buildingPending:action === 'placement', targetPending:action === 'target'}, {
       selectedUnitAt: () => 3, unitHoldMs:550,
-      deselectUnit: () => assert.fail(action),
+      selectNearbyUnits: () => assert.fail(action),
       schedule(callback) { timer = callback; return 1; },
       clearSchedule() { timer = null; },
     });

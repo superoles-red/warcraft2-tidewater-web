@@ -32,8 +32,14 @@ export function boxSelection(world, candidates, prior = world.selection) {
 export const overlaps = (unit, left, top, right, bottom) => unit.x < right && unit.x + unit.width > left &&
   unit.y < bottom && unit.y + unit.height > top;
 
-// The first tap may have temporarily isolated the leader. Start from the
-// selection before that tap and fill only the free places, nearest first.
+// The first tap may have temporarily isolated the unit. Toggle membership
+// against the party that was selected before that tap.
+export function toggleUnitSelection(world, unit, prior = world.selection) {
+  if (prior.includes(unit.id)) return prior.filter(id => id !== unit.id);
+  return boxSelection(world, [unit], prior);
+}
+
+// Keep the party and fill only the free places, nearest first.
 export function nearbySelection(world, leader, view, prior = world.selection) {
   const {x, y} = view.visibleGlobal;
   const radius = Math.max(14, Math.ceil(view.width / world.tileSize)) - 1;

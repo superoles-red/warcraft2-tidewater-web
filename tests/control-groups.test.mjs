@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps, livingGroups, nearbySelection, recallGroup} from '../play/control-groups.js';
+import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps, livingGroups, nearbySelection, recallGroup,
+  toggleUnitSelection} from '../play/control-groups.js';
 import {sameUnits} from '../play/map-renderer.js';
 
 const unit = (id, extra) => ({id, x:32, y:64, width:32, height:32, hp:60, owner:1, rectSelectable:true, ...extra});
@@ -125,7 +126,24 @@ test('a box with friendly troops replaces all selected buildings and starts a ne
   assert.deepEqual(w.selection, buildings.map(u => u.id));
 });
 
-test('double tap adds only nearby visible friends of the selected type, even after a delayed first tap', () => {
+test('double tap removes just the tapped member, including the last member and after a delayed tap', () => {
+  const first = world.units[0];
+  assert.deepEqual(toggleUnitSelection(world, first), [3]);
+  const isolated = {...world, selection:[1]};
+  assert.deepEqual(toggleUnitSelection(isolated, first, world.selection), [3]);
+  assert.deepEqual(toggleUnitSelection(isolated, first), []);
+  assert.deepEqual(world.selection, [1,3]);
+});
+
+test('double tap on an unselected friendly unit still adds it without displacing a full party', () => {
+  const units = Array.from({length:10}, (_, i) => unit(i+1));
+  const full = units.slice(0,9).map(u => u.id);
+  const w = {...world, units, selection:[10]};
+  assert.deepEqual(toggleUnitSelection(w, units[9], [1,3]), [1,3,10]);
+  assert.deepEqual(toggleUnitSelection(w, units[9], full), full);
+});
+
+test('hold adds only nearby visible friends of the selected type, even after a delayed first tap', () => {
   const soldier = (id, tileX, extra) => unit(id, {kind:1, tileX, tileY:2, x:tileX * 32, ...extra});
   const leader = soldier(1, 3);
   const units = [leader, soldier(2, 2, {kind:3}), soldier(3, 6), soldier(4, 5, {owner:0}),
@@ -140,7 +158,7 @@ test('double tap adds only nearby visible friends of the selected type, even aft
   assert.deepEqual(w.selection, [2,1,8]);
 });
 
-test('double tap fills the last free place with the nearest member and never displaces a full party', () => {
+test('hold fills the last free place with the nearest member and never displaces a full party', () => {
   const units = Array.from({length:11}, (_, i) => unit(i+1, {tileX:i, tileY:2, x:i*32, kind:1}));
   const w = {player:1, tileSize:32, units, selection:[11,1,2,3,4,5,6,7]};
   const view = {visibleGlobal:{x:0,y:0}, width:448, height:320};

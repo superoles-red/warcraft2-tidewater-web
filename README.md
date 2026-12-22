@@ -50,9 +50,11 @@ and starts a new party. A box containing only buildings keeps a troop party inta
 On touch screens tap once, then drag from near that spot. With a mouse,
 drag with the right button. Tap empty ground to clear the party or tap an
 individual unit or building to start over. Buildings form separate parties.
-Double-tap a selected unit on the map to add nearby visible units of the
-same type that you own. Hold a selected unit or its portrait to deselect
-just that unit. These gestures leave saved groups intact.
+On the map, hold a selected unit for 0.55 seconds to add nearby visible
+units of the same type that you own. Double-tap a selected unit to remove
+only that unit from the party. Double-tap an unselected friendly unit to
+add it. Holding a unit's portrait still removes it from the party.
+These gestures leave saved groups intact.
 
 Six fixed buttons below the minimap also respond to keys **1–6**.
 Hold an empty number to save the current selection. Hold a filled number

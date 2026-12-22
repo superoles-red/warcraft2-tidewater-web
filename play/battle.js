@@ -8,7 +8,7 @@ import {commandDescription} from './command-descriptions.js';
 import {createMusicLoop} from './music-loop.js';
 import {miniTile} from './minimap.js';
 import {boxSelection, emptyGroups, groupSelected, groupSelection, groupTaps,
-  livingGroups, memberLimit, nearbySelection, overlaps, recallGroup} from './control-groups.js';
+  livingGroups, memberLimit, nearbySelection, overlaps, recallGroup, toggleUnitSelection} from './control-groups.js';
 import {bindGroupKeys, holdMs} from './group-input.js';
 import {createMusicFade} from './music-fade.js';
 
@@ -187,8 +187,15 @@ function createInterface({
   }
 
   function selectedFighter(id) {
-    return !world.demo && world.selection.includes(id) &&
-      world.units.some(u => u.id === id && selectable(u) && groupSelectable(u));
+    if (world.demo || !world.selection.includes(id)) return;
+    return world.units.find(u => u.id === id && selectable(u) && groupSelectable(u));
+  }
+
+  function selectNearbyUnits(id, restoreSelection) {
+    const leader = selectedFighter(id);
+    if (!leader || action.target() || action.placement()) return;
+    const prior = restoreSelection && remembered.includes(id) ? remembered : world.selection;
+    send({op:'selectIds', ids:nearbySelection(world, leader, view, prior), silent:restoreSelection});
   }
 
   function deselectUnit(id) {
@@ -234,14 +241,8 @@ function createInterface({
       return true;
     }
     if (!groupSelectable(leader)) return false;
-    if (!priorSelection.includes(id)) {
-      const party = priorSelection.filter(selectedId => world.units.some(unit =>
-        unit.id === selectedId && selectable(unit) && groupSelectable(unit)));
-      if (party.length < memberLimit) party.push(id);
-      send({op:'selectIds', ids:party, silent:restoreSelection});
-      return true;
-    }
-    send({op:'selectIds', ids:nearbySelection(world, leader, view, priorSelection), silent:restoreSelection});
+    const ids = toggleUnitSelection(world, leader, priorSelection);
+    send({op:'selectIds', ids, silent:restoreSelection || priorSelection.includes(id)});
     return true;
   }
 
@@ -315,6 +316,7 @@ function createInterface({
     nativeButton,
     touchTapSubject,
     handleSameUnitDoubleTap,
+    selectNearbyUnits,
     unitHoldMs: holdMs,
     selectedFighter,
     selectedUnitAt(point) {

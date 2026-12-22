@@ -143,7 +143,10 @@
         const current = state();
         if (startAllowed(current) && !current.targetPending && !current.buildingPending &&
             gestureGeometryValid(g.origin)) {
-          api.deselectUnit(id);
+          // Holding the second press supersedes a double tap. The first
+          // press may already have narrowed the selection to this unit.
+          const restore = g.doubleClickSubject === id || (g.restoreTouchSelection && g.doubleTapSubject === id);
+          api.selectNearbyUnits(id, restore);
         }
       }, api.unitHoldMs);
     }
