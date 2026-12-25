@@ -37,7 +37,12 @@ and the selected mission. The **Continue** slot preserves the current battle
 and camera position and zoom on the same installation. Older checkpoints
 without zoom still load at the original scale.
 
-In a battle, drag to pan and pinch to zoom. With a mouse, scroll over the map
+In a battle, drag to pan and pinch to zoom. To move units clear of the HUD,
+pan up to 25 tiles beyond the top or bottom edge and 12 tiles past either
+side. At least two tiles stay in view. Momentum stops when a map edge
+reaches the center. Drag farther to use the full margin, or drag from
+the empty margin to bring the map back without changing the selection.
+With a mouse, scroll over the map
 to zoom around the pointer. Escape backs out of a pending command or opens
 the game menu. Campaign selection shows progress for each side, and Continue
 shows the current mission or scenario.

@@ -94,7 +94,7 @@
     const h = Math.min(availableHeight, availableWidth / aspect);
     const realMaxX = Math.max(0, g.mapWidth * TILE - w);
     const realMaxY = Math.max(0, g.mapHeight * TILE - h);
-    const edgeX = edgeRoom?.(w) ?? 0, edgeY = edgeRoom?.(h) ?? 0;
+    const edgeX = edgeRoom?.(w, 'x') ?? 0, edgeY = edgeRoom?.(h, 'y') ?? 0;
     return { w, h, extraX: nativeWidth - w, extraY: nativeHeight - h, realMaxX, realMaxY,
       minX: -edgeX, minY: -edgeY, maxX: realMaxX + edgeX, maxY: realMaxY + edgeY };
   }

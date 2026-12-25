@@ -33,10 +33,12 @@
     return {source,target:{left:(source.left-view.left)*scale,top:(source.top-view.top)*scale,
       width:source.width*scale,height:source.height*scale}};
   }
-  // Mobile camera may pass a real map edge by up to ten native tiles.
-  // Keep two tiles in view when the phone's aspect would otherwise hide them.
-  function mapEdgeRoom(span) {
-    return Math.max(0, Math.min(10 * 32, span - 2 * 32));
+  // Leave extra vertical travel for the HUD. The original map-fit margin
+  // still determines the zoom range, independently of manual panning.
+  const edgeTiles = {x:12, y:25, fit:10};
+  function mapEdgeRoom(span, axis = 'fit') {
+    // A narrow viewport must still show at least two tiles of the map.
+    return Math.max(0, Math.min(edgeTiles[axis] * 32, span - 2 * 32));
   }
   function createChart(options){
     const width=options.width,height=options.height;

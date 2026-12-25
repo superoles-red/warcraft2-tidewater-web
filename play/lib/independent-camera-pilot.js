@@ -37,8 +37,16 @@
       motion.length = 0;
     }
 
-    function setPosition(x, y) {
-      position = {x: clamp(x, view.minX, view.maxX), y: clamp(y, view.minY, view.maxY)};
+    // A flick can bring an edge to the center. Dragging can go farther,
+    // and releasing there must not snap the camera back.
+    function coastLimit(from, to, span, size) {
+      return clamp(to, Math.min(from, -span / 2), Math.max(from, size - span / 2));
+    }
+
+    function setPosition(x, y, coasting = false) {
+      const nextX = coasting ? coastLimit(position.x, x, view.w, view.worldWidth) : x;
+      const nextY = coasting ? coastLimit(position.y, y, view.h, view.worldHeight) : y;
+      position = {x: clamp(nextX, view.minX, view.maxX), y: clamp(nextY, view.minY, view.maxY)};
       if (position.x !== x) velocityX = 0;
       if (position.y !== y) velocityY = 0;
     }
@@ -59,12 +67,12 @@
       // Use one scale for both axes. The shorter dimension depends on aspect.
       const baseScale = Math.max(width / 896, height / 896);
       const minZoom = Math.max(.5,
-        width / baseScale / (worldWidth + 2 * (edgeRoom?.(worldWidth) ?? 0)),
-        height / baseScale / (worldHeight + 2 * (edgeRoom?.(worldHeight) ?? 0)));
+        width / baseScale / (worldWidth + 2 * (edgeRoom?.(worldWidth, 'fit') ?? 0)),
+        height / baseScale / (worldHeight + 2 * (edgeRoom?.(worldHeight, 'fit') ?? 0)));
       zoom = clamp(zoom * (pinch?.factor ?? 1), minZoom, 1);
       const scale = baseScale * zoom;
       const w = width / scale, h = height / scale;
-      const minX = -(edgeRoom?.(w) ?? 0), minY = -(edgeRoom?.(h) ?? 0);
+      const minX = -(edgeRoom?.(w, 'x') ?? 0), minY = -(edgeRoom?.(h, 'y') ?? 0);
       const maxX = Math.max(minX, worldWidth - w - minX);
       const maxY = Math.max(minY, worldHeight - h - minY);
       if (!view || view.w !== w || view.h !== h || pinch) {
@@ -81,7 +89,7 @@
       lastFrame = time;
       if (!dragging && (velocityX || velocityY)) {
         const {distance,remaining} = coastStep(elapsed);
-        setPosition(position.x + velocityX * distance, position.y + velocityY * distance);
+        setPosition(position.x + velocityX * distance, position.y + velocityY * distance, true);
         velocityX *= remaining;
         velocityY *= remaining;
         if (Math.hypot(velocityX,velocityY) < .015 * pixelScale) stop();
