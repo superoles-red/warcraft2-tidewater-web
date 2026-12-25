@@ -1,5 +1,5 @@
 // BEGIN GENERATED SHELL
-const BUILD = '8db8279bc3f7ded1';
+const BUILD = '704c8a46b07168ef';
 const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
@@ -36,7 +36,7 @@ const FILES = [
   ["play/frame-colours.js","sha256-IyLdqDkqTIjinuBmxmfTlO0g4xyGfATqC9Zv3URw1Yo="],
   ["play/group-input.js","sha256-Det1+3oQwXSaa2kHQpKapNXOnaXuroVEkzui7rIoMnE="],
   ["play/index.html","sha256-ptSRsk7WbbTzN5yebPoRAf/eUkL2Ye1K2wSaWujflvI="],
-  ["play/lib/dune-controls.js","sha256-SCvXjkATWB3I6xz6hskbLGNzME8CvHv6meVuwrY11TI="],
+  ["play/lib/dune-controls.js","sha256-8a5N+z7PuSc2Dp2EL1hTvMbTZDcM1bPrzey1eg7TQUc="],
   ["play/lib/independent-camera-pilot.js","sha256-27Mism50bJQHyLllcf/7yCwUlzbBZA9Rc1I2YeyrJCw="],
   ["play/lib/legacy-files.js","sha256-iYbR1z1zY0FLsNccNCnyckPSdeIZqMKlWckVJeDO6yw="],
   ["play/lib/legacy-session.js","sha256-XUNm/T8jsE0vF8WHy2j/XTP5P5M2NybSqyqZ/TPzuB8="],

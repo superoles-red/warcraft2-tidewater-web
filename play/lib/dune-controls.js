@@ -81,9 +81,10 @@
     }
     const inWorld = p => p && !p.padding && p.x >= p.geometry.world.left && p.x < p.geometry.world.right &&
       p.y >= p.geometry.world.top && p.y < p.geometry.world.bottom;
-    // A primary drag in the map margin only controls the camera, even while
-    // choosing a target or a building site. Never clamp a margin tap to a tile.
-    const canPanFromPadding = (event,p) => commandMode() && p?.padding && event.button===0;
+    // A plain drag still pans during targeting and placement. A right drag
+    // can start a box in the margin only when no command is pending.
+    const canStartInMargin = (event,p,current) => commandMode() && p?.padding &&
+      (event.button === 0 || (event.button === 2 && !current.targetPending && !current.buildingPending));
     function nativePoint(p, inset = 0) {
       const world = p.geometry.world;
       const ix = Math.min(inset, (world.right - world.left - 1) / 2);
@@ -92,7 +93,10 @@
         y: Math.floor(clamp(p.y, world.top + iy, world.bottom - 1 - iy))};
     }
     function moveNative(p, inset = 0) {
-      lastNative = nativePoint(p, inset);
+      // A selection rectangle can extend beyond the map. Never project its
+      // outside corner onto a border unit or pass it to an order handler.
+      lastNative = gesture?.mode === 'box' && p.padding
+        ? {x:Math.floor(p.x), y:Math.floor(p.y)} : nativePoint(p, inset);
       (api.nativeWorldMove || api.nativeMove)(lastNative.x, lastNative.y);
       return lastNative;
     }
@@ -318,6 +322,26 @@
       try { (api.nativeWorldButton || api.nativeButton)(0, button, n.x, n.y); }
       finally { held.delete(button); }
     }
+    function discardBox() {
+      if (api.cancelPendingInput) {
+        api.cancelPendingInput();
+        held.delete(0);
+      }
+    }
+    function finishBox(g, p) {
+      if (g.origin.padding || p.padding) {
+        const a = g.origin, w = g.geometry.world, current = state();
+        // Both endpoints can be outside while the rectangle crosses the map.
+        const crossesMap = Math.max(a.x,p.x) >= w.left && Math.min(a.x,p.x) < w.right &&
+          Math.max(a.y,p.y) >= w.top && Math.min(a.y,p.y) < w.bottom;
+        // battle.js treats a drag that shrank to five native pixels as a click.
+        const click = Math.hypot(Math.floor(a.x) - lastNative.x, Math.floor(a.y) - lastNative.y) <= 5;
+        if (!crossesMap || click || !startAllowed(current) || current.targetPending || current.buildingPending) {
+          return discardBox();
+        }
+      }
+      release(0, p);
+    }
     function clearTouchTap() {
       const tap = touchTap;
       if (tap?.timer != null) (api.clearSchedule || global.clearTimeout)(tap.timer);
@@ -325,7 +349,7 @@
       return tap;
     }
     function commitTouchTap(tap) {
-      if (tap.committed) return;
+      if (tap.committed || tap.point.padding) return;
       const current = state();
       if (!enabled || destroyed || !startAllowed(current) || current.targetPending || current.buildingPending) return;
       const p = point(tap.point, geometry(), false);
@@ -350,6 +374,7 @@
       // Only release buttons owned by this adapter, never unrelated native UI input.
       clearTouchTap();
       mouseSubject = undefined;
+      if (gesture?.mode === 'box') discardBox();
       finishGesture({clearCommand:true});
     }
     function cancelPlacementProjection() {
@@ -367,7 +392,7 @@
         return enabled && !destroyed;
       if(!enabled||destroyed||(event.button!==0&&event.button!==2))return false;
       const current=state(),p=point(event);
-      return startAllowed(current)&&(inWorld(p)||canPanFromPadding(event,p));
+      return startAllowed(current)&&(inWorld(p)||canStartInMargin(event,p,current));
     }
     function down(event) {
       if (gesture) return event.button === 0 || event.button === 2;
@@ -390,7 +415,7 @@
       const previous = previousTap?.point;
       const elapsed = startedAt - previousTap?.timeStamp;
       const distance = p && previous ? Math.hypot(p.clientX-previous.clientX,p.clientY-previous.clientY) : Infinity;
-      const boxTap = touch && inWorld(p) && !building && !current.targetPending &&
+      const boxTap = touch && (inWorld(p) || p?.padding) && !current.buildingPending && !current.targetPending &&
         elapsed >= 0 && elapsed <= DOUBLE_TAP_MS && distance <= BOX_TAP_RADIUS &&
         sameGeometry(p.geometry,previous.geometry) && sameCanvas(p.canvasRect,previous.canvasRect);
       // A single tap can still be finishing the original selection callback.
@@ -398,11 +423,11 @@
       const selectionFinishing = boxTap && previousTap.committed && current.inGame===true &&
         current.dialogOpen===false && current.trusted!==false;
       if (!enabled || destroyed || (!startAllowed(current)&&!selectionFinishing) ||
-          (!inWorld(p)&&!canPanFromPadding(event,p))) {
+          (!inWorld(p)&&!canStartInMargin(event,p,current))) {
         if (previousTap) commitTouchTap(previousTap);
         return false;
       }
-      const doubleTap = boxTap && distance <= DOUBLE_TAP_RADIUS;
+      const doubleTap = boxTap && !previous.padding && !p.padding && distance <= DOUBLE_TAP_RADIUS;
       let restoreTouchSelection = false;
       if (previousTap) {
         restoreTouchSelection = doubleTap && previousTap.committed;
@@ -483,7 +508,7 @@
           api.panTiles(dx, dy);
           g.remainderX -= dx; g.remainderY -= dy;
         }
-      } else if (!g.origin.padding) moveNative(p);
+      } else if (g.mode === 'box' || !g.origin.padding) moveNative(p);
       if (g.mode !== 'pending') g.last = p;
       return true;
     }
@@ -518,8 +543,17 @@
           // While building, a right drag must cancel, never start a native left box.
           const last=g.placementLastValid||g.origin;press(1,last);release(1,last);
         }else if (g.mode === 'pending') {
-          if (g.origin.padding) return true;
           const current = state();
+          if (g.origin.padding) {
+            // The first touch only arms a nearby drag. No delayed click,
+            // unit hit test, selection change or smart order in the margin.
+            if (g.touch && startAllowed(current) && !g.targetPendingAtStart &&
+                !current.targetPending && !current.buildingPending) {
+              if (g.precedingTap) commitTouchTap(g.precedingTap);
+              touchTap = {point:g.origin, timeStamp:eventTime(event), committed:false};
+            }
+            return true;
+          }
           if (g.touch) {
             const tap = point(event,g.geometry,false);
             if (!inWorld(tap) || !startAllowed(current) || current.buildingPending) return true;
@@ -555,7 +589,7 @@
           press(button, p); release(button, p);
           if(button===0 && !g.targetPendingAtStart && !current.targetPending)
             api.clearSelectionIfEmpty?.();
-        } else if (g.mode === 'box') release(0, p);
+        } else if (g.mode === 'box') finishBox(g, p);
         else if(g.mode==='pan' && g.pixelPan){api.endPan?.(eventTime(event));completedPan=true;}
         // Pan ends without a click/order or clear-selection side effect.
       } finally { finishGesture({stopPan:!completedPan}); }
