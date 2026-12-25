@@ -167,7 +167,7 @@ function createInterface({
   const selectable = unit => unit.hp > 0 && !unit.dying;
   const groupSelectable = unit => unit.owner === world.player && unit.rectSelectable;
 
-  function touchTapSubject({x, y}) {
+  function touchTapHit({x, y}) {
     if (!view) return undefined;
     let found;
     let nearest = touchRadius();
@@ -183,7 +183,7 @@ function createInterface({
       nearest = distance;
       nearestCentre = centre;
     }
-    return found?.id;
+    if (found) return {id:found.id, direct:nearest === 0};
   }
 
   function selectedFighter(id) {
@@ -204,23 +204,31 @@ function createInterface({
   }
 
   function inspectDemo(x, y) {
-    demoSelection = touchTapSubject({x, y});
+    demoSelection = touchTapHit({x, y})?.id;
     world = {...world, selection:demoSelection == null ? [] : [demoSelection], sounds:[]};
     onWorld(world, {op:'inspectDemo'});
   }
 
-  function handleSameUnitDoubleTap(id, point, restoreSelection) {
+  function handleSameUnitDoubleTap(id, point, restoreSelection, directFirstHit) {
     if (world.demo) {
       inspectDemo(point.x, point.y);
       return true;
     }
-    if (id == null || touchTapSubject(point) !== id) return false;
+    const hit = touchTapHit(point);
+    if (id == null || hit?.id !== id) return false;
     const leader = world.units.find(unit => unit.id === id);
     if (!leader) return false;
     const priorSelection = restoreSelection ? remembered : world.selection;
-    if (leader.transport && !priorSelection.includes(id) && world.units.some(unit =>
-      priorSelection.includes(unit.id) && unit.canBoardTransport && selectable(unit))) {
-      // Use the transport's footprint even if the tap landed in its touch margin.
+    const boarding = leader.transport && !priorSelection.includes(id) && world.units.some(unit =>
+      priorSelection.includes(unit.id) && unit.canBoardTransport && selectable(unit));
+    // A siege order needs a direct first hit and the same enemy under the
+    // second finger. Two ground taps beside the enemy must still mean Move.
+    const siegeMiss = directFirstHit && !hit.direct && leader.owner !== world.player &&
+      !leader.allied && leader.owner !== 15 && leader.kind !== 0x39 && world.units.some(unit =>
+        (unit.kind === 4 || unit.kind === 5) && unit.owner === world.player &&
+        priorSelection.includes(unit.id) && selectable(unit));
+    if (boarding || siegeMiss) {
+      // Let the engine decide the smart order at the unit's current position.
       const x = leader.x + leader.width / 2, y = leader.y + leader.height / 2;
       if (restoreSelection) orderWithTouchSelection(x, y);
       else send({op:'smart', x, y});
@@ -314,14 +322,14 @@ function createInterface({
     clientToNativePoint,
     nativeMove,
     nativeButton,
-    touchTapSubject,
+    touchTapHit,
     handleSameUnitDoubleTap,
     selectNearbyUnits,
     unitHoldMs: holdMs,
     selectedFighter,
     selectedUnitAt(point) {
       if (!world.selection.length) return;
-      const id = touchTapSubject(point);
+      const id = touchTapHit(point)?.id;
       if (selectedFighter(id)) return id;
     },
     deselectUnit,

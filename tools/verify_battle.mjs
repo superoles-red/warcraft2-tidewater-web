@@ -114,6 +114,57 @@ for (const [spell, kind, icon, effects, charm = 0, spawn] of casts) {
   console.log('OK', command.label, 'icon', icon);
 }
 
+// A direct right click and Attack should approach the same distant target,
+// stop at firing range, and damage it. Bare ground is a move order.
+for (const order of ['smart', 'attack', 'move']) {
+  let w = arena(true, [[8,12,5], [17,8,58], [20,12,58,2]]);
+  const catapult = w.units.find(u => u.kind === 5);
+  const farm = w.units.find(u => u.owner === 2);
+  select(catapult);
+  if (order === 'attack') aim('attack', farm);
+  else request({op:'smart', x:farm.x + (order === 'move' ? -4 : 16), y:farm.y + 16});
+  w = step(15);
+  assert.equal(at(w, catapult).order, order === 'move' ? 'moving' : 'attacking');
+  if (order === 'move') continue;
+  w = step(200);
+  assert.equal(farm.tileX - at(w, catapult).tileX, 8);
+  assert.ok(at(w, farm).hp < farm.hp);
+}
+
+// Friendly fire protection applies to automatic shots, not direct orders.
+for (const [nearby, explicit] of [[false,false], [true,false], [true,true]]) {
+  const w = arena(true, [[8,12,5], [14,12,2,2], ...(nearby ? [[14,13,58]] : [])]);
+  if (explicit) {
+    select(w.units.find(u => u.kind === 5));
+    const enemy = w.units.find(u => u.owner === 2);
+    request({op:'smart', x:enemy.x + 16, y:enemy.y + 16});
+  }
+  let fired = false;
+  for (let cycle = 0; cycle < 50; cycle++) {
+    if (step().effects?.some(e => e.kind === 13)) fired = true;
+  }
+  assert.equal(fired, !nearby || explicit);
+}
+console.log('OK catapult orders, range, damage and automatic friendly fire protection');
+
+{
+  let w = arena(true, [[12,12,13], [14,12,5], [16,11,0]]);
+  for (let i = 0; i < 9; i++) w = step(600);
+  const ogre = w.units.find(u => u.kind === 13);
+  const catapult = w.units.find(u => u.kind === 5);
+  select(ogre);
+  aim('spell', catapult, 49);
+  w = step(90);
+  assert.equal(at(w, catapult).charms & 1, 0);
+  assert.ok(at(w, ogre).mana >= ogre.mana);
+  const grunt = w.units.find(u => u.kind === 1);
+  aim('spell', grunt, 49);
+  w = step(90);
+  assert.equal(at(w, grunt).charms & 1, 1);
+  assert.ok(at(w, ogre).mana < ogre.mana);
+}
+console.log('OK Bloodlust rejects a catapult without mana loss and affects a grunt');
+
 for (const [kind, missile, last] of [[10,0,5], [11,10,5], [5,13,2], [56,27,2]]) {
   let w = arena(Boolean(kind % 2), [[8,13,kind], [12,13,58], [15,13,2]]);
   const target = w.units.find(u => u.tileX === 12);

@@ -348,26 +348,33 @@
       touchTap = null;
       return tap;
     }
-    function commitTouchTap(tap) {
-      if (tap.committed || tap.point.padding) return;
+    function commitTouchTap(tap, timedOut = false) {
+      // A margin tap only clears on timeout. A second press can still
+      // turn it into a selection box without losing the existing party.
+      if (tap.committed || (tap.point.padding && !timedOut)) return;
       const current = state();
       if (!enabled || destroyed || !startAllowed(current) || current.targetPending || current.buildingPending) return;
       const p = point(tap.point, geometry(), false);
-      if (!inWorld(p) || !sameGeometry(p.geometry,tap.point.geometry) || !sameCanvas(p.canvasRect,tap.point.canvasRect)) return;
+      if (!p || !sameGeometry(p.geometry,tap.point.geometry) || !sameCanvas(p.canvasRect,tap.point.canvasRect)) return;
+      if (tap.point.padding) {
+        if (p.padding && current.selectionCount) api.clearSelection();
+        return;
+      }
+      if (!inWorld(p)) return;
       if (tap.retainSelection) api.rememberTouchSelection();
       press(0,p); release(0,p);
       api.clearSelectionIfEmpty?.(Math.min(12,Math.ceil(TOUCH_UNIT_MARGIN*p.panScaleX)));
       tap.committed = true;
     }
     function deferTouchTap(p, timeStamp) {
-      const tap = {point:p,timeStamp,timer:null,retainSelection:retainedTouchSelection(),committed:false,
-        subject:api.touchTapSubject?.(nativePoint(p))};
+      const tap = {point:p,timeStamp,timer:null,retainSelection:!p.padding && retainedTouchSelection(),committed:false,
+        hit:p.padding ? undefined : api.touchTapHit?.(nativePoint(p))};
       touchTap = tap;
       tap.timer = (api.schedule || global.setTimeout)(() => {
         if (touchTap !== tap) return;
         tap.timer = null;
         if (!tap.retainSelection) touchTap = null;
-        commitTouchTap(tap);
+        commitTouchTap(tap, true);
       }, tap.retainSelection ? SELECTION_WAIT_MS : DOUBLE_TAP_MS);
     }
     function cancel() {
@@ -441,7 +448,8 @@
         mode:building?(explicitBuilding?(event.button===0?'building-aim':'building-cancel'):
           (event.button===0?'placement':'placement-cancel')):'pending', origin: p, last: p,
         remainderX: 0, remainderY: 0, startedAt, touch, doubleTap, boxTap, restoreTouchSelection,
-        doubleClickSubject, doubleTapSubject:doubleTap ? previousTap.subject : undefined,
+        doubleClickSubject, doubleTapSubject:doubleTap ? previousTap.hit?.id : undefined,
+        directFirstHit:doubleTap && previousTap.hit?.direct,
         // A slower second touch can start a box after the first touch
         // has already selected a unit or cleared the selection.
         restoreBoxSelection:boxTap && previousTap.committed && previousTap.retainSelection,
@@ -545,13 +553,12 @@
         }else if (g.mode === 'pending') {
           const current = state();
           if (g.origin.padding) {
-            // The first touch only arms a nearby drag. No delayed click,
-            // unit hit test, selection change or smart order in the margin.
-            if (g.touch && startAllowed(current) && !g.targetPendingAtStart &&
-                !current.targetPending && !current.buildingPending) {
-              if (g.precedingTap) commitTouchTap(g.precedingTap);
-              touchTap = {point:g.origin, timeStamp:eventTime(event), committed:false};
-            }
+            const end = point(event,g.geometry,false);
+            if (g.button !== 0 || !end?.padding || !startAllowed(current) || g.targetPendingAtStart ||
+                current.targetPending || current.buildingPending || g.precedingTap?.point.padding) return true;
+            if (g.precedingTap) commitTouchTap(g.precedingTap);
+            if (g.touch) deferTouchTap(g.origin,eventTime(event));
+            else if (current.selectionCount) api.clearSelection();
             return true;
           }
           if (g.touch) {
@@ -561,7 +568,7 @@
               if (current.targetPending) { press(0,tap); release(0,tap); }
             } else if (g.doubleTap) {
               const point = nativePoint(tap);
-              if (api.handleSameUnitDoubleTap?.(g.doubleTapSubject, point, g.restoreTouchSelection)) return true;
+              if (api.handleSameUnitDoubleTap?.(g.doubleTapSubject, point, g.restoreTouchSelection, g.directFirstHit)) return true;
               if (g.restoreTouchSelection) {
                 api.orderWithTouchSelection(point.x,point.y);
               } else {

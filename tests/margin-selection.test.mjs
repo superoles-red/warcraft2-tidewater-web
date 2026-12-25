@@ -9,10 +9,17 @@ const right = (x, y) => ({...touch(x,y), pointerType:undefined, button:2});
 
 function setup(state = {}) {
   const events = [];
+  const timers = new Map();
+  function advance(ms) {
+    for (const [callback, remaining] of timers) {
+      if (ms < remaining) timers.set(callback, remaining - ms);
+      else { timers.delete(callback); callback(); }
+    }
+  }
   const record = name => (...args) => events.push([name, ...args]);
   const machine = globalThis.WarcraftDuneControls.createGestureMachine({
     commandSelectionV15:true, explicitBuildingPlacement:true,
-    state:() => ({inGame:true, modal:false, ...state}),
+    state:() => ({inGame:true, modal:false, selectionCount:3, ...state}),
     getNativeGeometry:() => ({width:100, height:100, world:{left:0, top:0, right:100, bottom:100}}),
     clientToNativePoint({clientX,clientY}) {
       const x = clientX - 40, y = clientY - 40;
@@ -20,21 +27,55 @@ function setup(state = {}) {
     },
     nativeMove:record('move'), nativeButton:record('button'), cancelPendingInput:record('discard'),
     panTiles:record('tiles'), panPixels:record('pan'), clearSelection:record('clear'),
-    touchTapSubject:record('hit'), handleSameUnitDoubleTap:record('double'),
+    touchTapHit:record('hit'), handleSameUnitDoubleTap:record('double'),
     retainsTouchSelection:() => true, rememberTouchSelection:record('remember'),
-    schedule:record('timer'),
+    schedule(callback, ms) { timers.set(callback,ms); return callback; },
+    clearSchedule:callback => timers.delete(callback),
   }, () => ({left:0, top:0, width:180, height:180})).enable();
   const tap = p => { machine.down(p); machine.up(p); };
-  return {machine, events, tap};
+  return {machine, events, tap, advance};
 }
+
+test('a lone tap in any margin clears the party once, without touching a border tile', () => {
+  for (const [x,y] of [[-5,40],[105,40],[40,-5],[40,105],[-5,-5]]) {
+    const {tap, events, advance} = setup();
+    tap(touch(x,y));
+    advance(299);
+    assert.deepEqual(events, []);
+    advance(1);
+    advance(500);
+    assert.deepEqual(events, [['clear']]);
+  }
+});
+
+test('a pending margin tap cannot clear after cancellation or during another action', () => {
+  for (const reason of ['cancel','targetPending','buildingPending','modal','empty']) {
+    const state = {};
+    const {tap, events, advance, machine} = setup(state);
+    tap(touch(-10,50));
+    if (reason === 'cancel') machine.cancel();
+    else if (reason === 'empty') state.selectionCount = 0;
+    else state[reason] = true;
+    advance(310);
+    assert.deepEqual(events, []);
+  }
+});
+
+test('a left click in the margin clears immediately', () => {
+  const {tap, events} = setup();
+  tap({...touch(-10,50), pointerType:'mouse'});
+  assert.deepEqual(events, [['clear']]);
+});
 
 test('tap then drag draws from the actual margin or corner and keeps the camera still', () => {
   for (const x of [-20,50,120]) for (const y of [-20,50,120]) {
     if (x === 50 && y === 50) continue;
-    const {machine, events, tap} = setup();
+    const {machine, events, tap, advance} = setup();
     tap(touch(x,y));
+    advance(220);
     assert.deepEqual(events, []);
     machine.down(touch(x,y,230));
+    advance(150);
     machine.move(touch(x+12,y,245));
     assert.equal(machine.debug().mode, 'box');
     assert.deepEqual(events.at(-1), ['move',x+12,y]);
@@ -72,9 +113,10 @@ test('empty, cancelled and retracted margin boxes never become edge clicks or or
 
 test('margin taps never issue orders and cannot arm a box during targeting or placement', () => {
   for (const state of [{}, {targetPending:true}, {buildingPending:true}]) {
-    const {machine, events, tap} = setup(state);
+    const {machine, events, tap, advance} = setup(state);
     tap(touch(-20,50));
     tap(touch(-20,50,50));
+    advance(350);
     assert.deepEqual(events, []);
     const pending = state.targetPending || state.buildingPending;
     if (pending) assert.equal(machine.canStart(right(-20,50)), false);

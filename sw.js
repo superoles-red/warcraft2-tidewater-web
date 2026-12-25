@@ -1,5 +1,5 @@
 // BEGIN GENERATED SHELL
-const BUILD = '704c8a46b07168ef';
+const BUILD = 'b0135c1cdac4274c';
 const PACKAGE_FINGERPRINTS = ["24631a64e83dfbe81c3ec30181ea4ed94a27d17a9a5b4bbb2a7bd5ecb78d4f73"];
 const FILES = [
   ["assets/icon-warcraft-192.png","sha256-J0/aRnp/rMvxlSncWNhUwRfW4Px0XaiHW2GKLdZOlwg="],
@@ -21,7 +21,7 @@ const FILES = [
   ["play/act-interlude.css","sha256-57ccZKSgV356Lb0I5E+/iZfyqZIpKqqYCQUwquMSmXM="],
   ["play/act-interlude.js","sha256-KBKhsEkirrSd5842V7KrERu5KIlnAaXWyccAEyxMs58="],
   ["play/battle.css","sha256-cKnQ6KcYyb2DEffoxUMUKyJhHyvg2wsWFP7RuPCJ6VU="],
-  ["play/battle.js","sha256-UdPCEyo106z76m6Eb6q0/Dvva2E/YqYTL/+k9CFXjUk="],
+  ["play/battle.js","sha256-S1kJt/prA+ZYteCrsci86PWjep+oAZKNaCuYPL92lN8="],
   ["play/campaign-ui.js","sha256-CKbuZj1SnEyO7V6xI/f95ivgPV2za1Aa2j2+SE2+e5U="],
   ["play/campaign.css","sha256-bR4jLWdYWHK+KGgWCWmqCs85PZU9iqumzlCx0I0Kqd8="],
   ["play/checkpoint-store.js","sha256-mwzFvJl7D768al7urptUNf7Qf8t0YAJAr288KfGrwBs="],
@@ -36,7 +36,7 @@ const FILES = [
   ["play/frame-colours.js","sha256-IyLdqDkqTIjinuBmxmfTlO0g4xyGfATqC9Zv3URw1Yo="],
   ["play/group-input.js","sha256-Det1+3oQwXSaa2kHQpKapNXOnaXuroVEkzui7rIoMnE="],
   ["play/index.html","sha256-ptSRsk7WbbTzN5yebPoRAf/eUkL2Ye1K2wSaWujflvI="],
-  ["play/lib/dune-controls.js","sha256-8a5N+z7PuSc2Dp2EL1hTvMbTZDcM1bPrzey1eg7TQUc="],
+  ["play/lib/dune-controls.js","sha256-y9ML8OmChOA//i9FrfDHn3pl7Qx3jJqvwYR4EESHxBw="],
   ["play/lib/independent-camera-pilot.js","sha256-27Mism50bJQHyLllcf/7yCwUlzbBZA9Rc1I2YeyrJCw="],
   ["play/lib/legacy-files.js","sha256-iYbR1z1zY0FLsNccNCnyckPSdeIZqMKlWckVJeDO6yw="],
   ["play/lib/legacy-session.js","sha256-XUNm/T8jsE0vF8WHy2j/XTP5P5M2NybSqyqZ/TPzuB8="],

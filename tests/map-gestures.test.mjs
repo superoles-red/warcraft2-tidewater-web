@@ -111,11 +111,15 @@ test('two touch presses on the same unit toggle it unless the second press is he
     const {machine, calls} = controls({}, {
       retainsTouchSelection: () => true,
       rememberTouchSelection: () => actions.push('remember'),
-      touchTapSubject: () => 7,
+      touchTapHit: () => ({id:7, direct:true}),
       selectedUnitAt: () => 7,
       unitHoldMs:550,
       selectNearbyUnits(id, restore) { actions.push(['extend', id, restore]); },
-      handleSameUnitDoubleTap(id, point, restore) { actions.push(['toggle', id, restore]); return true; },
+      handleSameUnitDoubleTap(id, point, restore, direct) {
+        assert.equal(direct, true);
+        actions.push(['toggle', id, restore]);
+        return true;
+      },
       schedule(callback) { timer = callback; return callback; },
       clearSchedule(callback) { if (timer === callback) timer = null; },
     });

@@ -53,13 +53,20 @@ Each selection box adds friendly units to your current party, up to nine.
 If buildings are selected, boxing even one of your units clears the buildings
 and starts a new party. A box containing only buildings keeps a troop party intact.
 On touch screens tap once, then drag from near that spot. With a mouse,
-drag with the right button. Tap empty ground to clear the party or tap an
-individual unit or building to start over. Buildings form separate parties.
+drag with the right button. A box can start in the black margin outside
+the map. A single tap on empty ground or in the margin clears the party.
+In the margin the game waits 0.3 seconds for a possible box gesture.
+Tap an individual unit or building to start over. Buildings form separate parties.
 On the map, hold a selected unit for 0.55 seconds to add nearby visible
 units of the same type that you own. Double-tap a selected unit to remove
 only that unit from the party. Double-tap an unselected friendly unit to
 add it. Holding a unit's portrait still removes it from the party.
 These gestures leave saved groups intact.
+
+Double-tap an enemy to attack it. With a catapult or ballista in the party,
+a direct first tap lets the second tap land slightly outside the same enemy.
+Double-tap empty ground to move. Use Attack on the ground to advance while
+engaging enemies, or Attack Ground to keep firing at a specific spot.
 
 Six fixed buttons below the minimap also respond to keys **1–6**.
 Hold an empty number to save the current selection. Hold a filled number
